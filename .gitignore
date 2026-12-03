@@ -1,1 +1,66 @@
 requirements.md
+
+# ==================== macOS ====================
+.DS_Store
+.AppleDouble
+._*
+.Spotlight-V100
+.Trashes
+
+# ==================== Build ====================
+build/
+build-*/
+cmake-build-*/
+out/
+bin/
+
+# ==================== CMake ====================
+CMakeCache.txt
+CMakeFiles/
+CMakeScripts/
+cmake_install.cmake
+install_manifest.txt
+compile_commands.json
+CTestTestfile.cmake
+CMakeUserPresets.json
+Testing/
+build.ninja
+.ninja_deps
+.ninja_log
+
+# ==================== C++ ======================
+*.o
+*.a
+*.so
+*.dylib
+*.gch
+*.pch
+a.out
+
+# ==================== Debug ====================
+*.dSYM/
+*.dmp
+core
+core.*
+
+# ==================== clangd ===================
+.cache/
+
+# ==================== IDE ======================
+.vscode/
+.idea/
+
+# ==================== Temporary ================
+*.log
+*.tmp
+*.swp
+*.swo
+*~
+
+# ==================== Coverage =================
+*.gcda
+*.gcno
+*.gcov
+*.profraw
+*.profdata
+coverage/
