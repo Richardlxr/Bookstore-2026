@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Least-privilege token scope
+permissions:
+  contents: read
+
+# Cancel superseded runs on the same branch/PR to save runner minutes
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repo-hygiene:
+    name: Repo Size & Hygiene Guard
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check total repository size (<= 5 MiB limit)
+        run: |
+          MAX_BYTES=$((5 * 1024 * 1024))
+          SIZE_BYTES=$(du -sb . | awk '{print $1}')
+          SIZE_KIB=$(awk "BEGIN {printf \"%.1f\", ${SIZE_BYTES}/1024}")
+          SIZE_MIB=$(awk "BEGIN {printf \"%.2f\", ${SIZE_BYTES}/1048576}")
+          echo "Total repository size (including .git): ${SIZE_BYTES} bytes (${SIZE_KIB} KiB / ${SIZE_MIB} MiB)"
+          if [ "${SIZE_BYTES}" -gt "${MAX_BYTES}" ]; then
+            echo "::error::Repository size (${SIZE_MIB} MiB) exceeds the 5 MiB course limit!"
+            exit 1
+          fi
+
+      - name: Check no build or test artifacts are tracked in Git
+        run: |
+          FORBIDDEN=$(git ls-files | grep -E '(^|/)code$|^build/|^testcases/|^test_data/|^test_output/|node_modules/' || true)
+          if [ -n "${FORBIDDEN}" ]; then
+            echo "::error::Forbidden generated/test artifacts are tracked in Git:"
+            echo "${FORBIDDEN}"
+            exit 1
+          fi
+          echo "Tracked file list is clean."
+
+  format-check:
+    name: C++ Format Check (clang-format)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install clang-format 21 (matches local .clang-format options)
+        run: |
+          python3 -m venv /tmp/cf-venv
+          /tmp/cf-venv/bin/pip install --quiet clang-format==21.1.8
+
+      - name: Verify C/C++ formatting against .clang-format
+        run: |
+          mapfile -t FILES < <(find backend -type f \( -name '*.cpp' -o -name '*.hpp' -o -name '*.h' -o -name '*.cc' -o -name '*.c' \) | sort)
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo "No C/C++ source files found yet; skipping format check."
+            exit 0
+          fi
+          echo "Checking ${#FILES[@]} file(s)..."
+          /tmp/cf-venv/bin/clang-format --dry-run --Werror "${FILES[@]}"
+
+  backend-build-and-test:
+    name: Backend Build & Test (Linux GCC)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install GoogleTest package
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libgtest-dev
+
+      - name: "Configure & build (dev preset: Debug + Tests + Sanitizers)"
+        run: |
+          cmake --preset dev
+          cmake --build --preset dev --parallel
+
+      - name: Run CTest suite (unit & integration)
+        run: |
+          ctest --preset dev --no-tests=ignore
+
+      - name: Simulate OJ Release build (offline, code executable only)
+        run: |
+          cmake --preset release
+          cmake --build --preset release --parallel
+          test -x build/release/code
+          ls -lh build/release/code
+
+  # Future jobs to enable once frontend/ and api/openapi.yaml are populated:
+  # - openapi-lint: validate api/openapi.yaml (e.g., Redocly CLI / Spectral)
+  # - frontend-check: npm ci && typecheck / lint / build in frontend/
