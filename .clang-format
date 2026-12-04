@@ -1,0 +1,38 @@
+---
+BasedOnStyle: Google
+# 缩进宽度:Google 默认为 2
+IndentWidth: 4
+# public: / private: 相对成员回退的宽度:Google 默认为 -1(配合 2 格缩进),这里按同样比例回退半级
+AccessModifierOffset: -2
+# 列宽:Google 默认为 80,4 格缩进下太挤
+ColumnLimit: 100
+---
+Language: Cpp
+BasedOnStyle: LLVM
+# 缩进宽度:LLVM 默认为 2
+IndentWidth: 4
+# public: / private: 与 class 关键字对齐:LLVM 默认为 -2
+AccessModifierOffset: -4
+# * 和 & 靠类型一侧,如 vector<int>& nums、int* p:LLVM 默认为 Right
+PointerAlignment: Left
+# 列宽:LLVM 默认为 80,4 格缩进下太挤
+ColumnLimit: 100
+# case 标签向右缩进一级:LLVM 默认为 false(顶格)
+IndentCaseLabels: true
+# 超长换行时参数逐行排列,不再"能塞就塞"参差对齐:LLVM 默认分别为 true / BinPack
+BinPackArguments: false
+BinPackParameters: OnePerLine
+# Only fix comment indentation and block-comment '*' alignment; do not wrap/merge long comments or ASCII diagrams (LLVM default is Always)
+ReflowComments: IndentOnly
+---
+# C 段(.c 文件):clang-format 21 把 .c 识别为单独的 C 语言,不会套用上面的 Cpp 段,这里沿用同一组设置
+Language: C
+BasedOnStyle: LLVM
+IndentWidth: 4
+AccessModifierOffset: -4
+PointerAlignment: Left
+ColumnLimit: 100
+IndentCaseLabels: true
+BinPackArguments: false
+BinPackParameters: OnePerLine
+ReflowComments: IndentOnly

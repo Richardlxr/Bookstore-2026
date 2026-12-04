@@ -64,3 +64,28 @@ core.*
 *.profraw
 *.profdata
 coverage/
+
+# ==================== Bookstore / OJ ===========
+code
+testcases/
+test_data/
+test_output/
+
+# ==================== Profiling ================
+*.prof
+*.syms.json
+profile.json.gz
+
+# ==================== Frontend / Electron ======
+node_modules/
+dist/
+release/
+.vite/
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+
+# ==================== Python ===================
+__pycache__/
+*.pyc
+.venv/
