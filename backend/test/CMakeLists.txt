@@ -1,0 +1,79 @@
+# ---------------------------------------------------------------------------
+# GoogleTest discovery: prefer a locally installed package, otherwise fetch
+# ---------------------------------------------------------------------------
+find_package(GTest QUIET)
+
+if(NOT GTest_FOUND)
+    include(FetchContent)
+    FetchContent_Declare(
+        googletest
+        URL https://github.com/google/googletest/releases/download/v1.16.0/googletest-1.16.0.tar.gz
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    )
+    # Prevent overriding parent project compiler/linker settings on Windows
+    set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+    # Do not install GoogleTest headers/libs alongside our project
+    set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+    FetchContent_MakeAvailable(googletest)
+endif()
+
+include(GoogleTest)
+
+# Helper to register a GoogleTest executable and expose all TEST() cases to CTest
+function(bookstore_add_gtest target_name label)
+    add_executable(${target_name} ${ARGN})
+    target_link_libraries(${target_name}
+        PRIVATE
+            bookstore_core
+            bookstore_build_options
+            GTest::gtest_main
+    )
+    gtest_discover_tests(${target_name}
+        PROPERTIES LABELS "${label}"
+    )
+endfunction()
+
+# ---------------------------------------------------------------------------
+# Unit Tests (test/unit/*_test.cpp)
+#   Run with: ctest --test-dir build -L unit --output-on-failure
+# ---------------------------------------------------------------------------
+set(BOOKSTORE_UNIT_TEST_SOURCES
+    # Add your unit test files here as you write them, e.g.:
+    # unit/block_list_test.cpp
+    # unit/utf8_validator_test.cpp
+)
+
+if(BOOKSTORE_UNIT_TEST_SOURCES)
+    bookstore_add_gtest(bookstore_unit_tests unit ${BOOKSTORE_UNIT_TEST_SOURCES})
+endif()
+
+# ---------------------------------------------------------------------------
+# Integration Tests (test/integration/*_test.cpp)
+#   Run with: ctest --test-dir build -L integration --output-on-failure
+# ---------------------------------------------------------------------------
+set(BOOKSTORE_INTEGRATION_TEST_SOURCES
+    # Add your integration test files here as you write them, e.g.:
+    # integration/persistence_test.cpp
+)
+
+if(BOOKSTORE_INTEGRATION_TEST_SOURCES)
+    bookstore_add_gtest(bookstore_integration_tests integration ${BOOKSTORE_INTEGRATION_TEST_SOURCES})
+endif()
+
+# ---------------------------------------------------------------------------
+# E2E Tests (test/e2e/run_tests)
+#   Registered automatically once public testcases are placed in <repo>/testcases
+#   Run with: ctest --test-dir build -L e2e --output-on-failure
+# ---------------------------------------------------------------------------
+if(EXISTS "${CMAKE_SOURCE_DIR}/testcases/config.json")
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_FOUND)
+        add_test(
+            NAME bookstore_e2e_tests
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/e2e/run_tests"
+                    --executable "$<TARGET_FILE:code>"
+                    --testcases "${CMAKE_SOURCE_DIR}/testcases"
+        )
+        set_tests_properties(bookstore_e2e_tests PROPERTIES LABELS "e2e")
+    endif()
+endif()

@@ -1,0 +1,118 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "dev",
+      "displayName": "Dev (Debug + Tests + Sanitizers)",
+      "description": "Daily development build with GoogleTest/CTest and ASan+UBSan enabled",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "BOOKSTORE_BUILD_TESTS": "ON",
+        "BOOKSTORE_ENABLE_SANITIZERS": "ON"
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "Release (OJ-like Offline Build)",
+      "description": "Optimized Release build producing only `code` (mirrors OJ configuration)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "BOOKSTORE_BUILD_TESTS": "OFF",
+        "BOOKSTORE_BUILD_SERVER": "OFF",
+        "BOOKSTORE_ENABLE_SANITIZERS": "OFF"
+      }
+    },
+    {
+      "name": "profile",
+      "displayName": "Profile (RelWithDebInfo + samply)",
+      "description": "Optimized build with DWARF debug info and frame pointers for samply profiling",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "BOOKSTORE_ENABLE_PROFILING": "ON"
+      }
+    },
+    {
+      "name": "server-dev",
+      "displayName": "Server Dev (Debug + Tests + HTTP Server)",
+      "description": "Development build including the HTTP server target for Electron GUI integration",
+      "inherits": "dev",
+      "cacheVariables": {
+        "BOOKSTORE_BUILD_SERVER": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "dev",
+      "configurePreset": "dev"
+    },
+    {
+      "name": "release",
+      "configurePreset": "release"
+    },
+    {
+      "name": "profile",
+      "configurePreset": "profile"
+    },
+    {
+      "name": "server-dev",
+      "configurePreset": "server-dev"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "dev",
+      "displayName": "All Tests",
+      "configurePreset": "dev",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "unit",
+      "displayName": "Unit Tests Only",
+      "inherits": "dev",
+      "filter": {
+        "include": {
+          "label": "unit"
+        }
+      }
+    },
+    {
+      "name": "integration",
+      "displayName": "Integration Tests Only",
+      "inherits": "dev",
+      "filter": {
+        "include": {
+          "label": "integration"
+        }
+      }
+    },
+    {
+      "name": "e2e",
+      "displayName": "E2E Tests Only",
+      "inherits": "dev",
+      "filter": {
+        "include": {
+          "label": "e2e"
+        }
+      }
+    }
+  ]
+}
