@@ -83,6 +83,7 @@ The user plans to actively learn and practice these engineering topics during th
 
 ## 4. Working Conventions
 
+- **Track progress in `docs/PROGRESS.md`**: Read `docs/PROGRESS.md` at session start to understand completed work and current focus, and update it when significant milestones finish (commit/push only when explicitly requested).
 - **Respect user ownership**: Do not scaffold source directories or architecture files until the user decides and proposes the repository structure.
 - **No unrequested commits/pushes**: Only run `git commit` or `git push` when explicitly instructed.
 - **Preserve repo cleanliness**: Before recommending any new dependency or frontend setup, verify its impact on `.gitignore`, OJ compilation (`./code`), and the 5 MiB total repo size limit.
