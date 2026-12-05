@@ -1,0 +1,151 @@
+<mxfile host="Electron">
+  <diagram name="书店管理系统用例图" id="bookstore-use-case-v2">
+    <mxGraphModel dx="1320" dy="947" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="820" pageHeight="960" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="sys-boundary" parent="1" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;verticalAlign=top;align=center;spacingTop=10;fontSize=16;fontStyle=1;fontColor=#0F172A;fillColor=#F8FAFC;strokeColor=#94A3B8;strokeWidth=1.5;" value="书店管理系统" vertex="1">
+          <mxGeometry height="904" width="480" x="290" y="24" as="geometry" />
+        </mxCell>
+        <mxCell id="grp-auth" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontSize=12;fontStyle=1;fontColor=#1D4ED8;fillColor=#F0F7FF;strokeColor=#BFDBFE;strokeWidth=1;dashed=1;dashPattern=4 3;" value="账户访问" vertex="1">
+          <mxGeometry height="128" width="428" x="316" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="grp-customer" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontSize=12;fontStyle=1;fontColor=#047857;fillColor=#F0FDF4;strokeColor=#A7F3D0;strokeWidth=1;dashed=1;dashPattern=4 3;" value="会话与图书交易" vertex="1">
+          <mxGeometry height="176" width="428" x="316" y="208" as="geometry" />
+        </mxCell>
+        <mxCell id="grp-clerk" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontSize=12;fontStyle=1;fontColor=#B45309;fillColor=#FFFBEB;strokeColor=#FDE68A;strokeWidth=1;dashed=1;dashPattern=4 3;" value="图书与用户管理" vertex="1">
+          <mxGeometry height="224" width="428" x="316" y="398" as="geometry" />
+        </mxCell>
+        <mxCell id="grp-manager" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontSize=12;fontStyle=1;fontColor=#6D28D9;fillColor=#F5F3FF;strokeColor=#DDD6FE;strokeWidth=1;dashed=1;dashPattern=4 3;" value="经营统计与系统审计" vertex="1">
+          <mxGeometry height="272" width="428" x="316" y="636" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-register" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fontColor=#1E293B;fillColor=#FFFFFF;strokeColor=#60A5FA;strokeWidth=1.4;" value="注册账户" vertex="1">
+          <mxGeometry height="38" width="240" x="410" y="94" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-login" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fontColor=#1E293B;fillColor=#FFFFFF;strokeColor=#60A5FA;strokeWidth=1.4;" value="登录账户" vertex="1">
+          <mxGeometry height="38" width="240" x="410" y="142" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-logout" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fontColor=#1E293B;fillColor=#FFFFFF;strokeColor=#34D399;strokeWidth=1.4;" value="退出登录" vertex="1">
+          <mxGeometry height="38" width="240" x="410" y="236" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-query" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fontColor=#1E293B;fillColor=#FFFFFF;strokeColor=#34D399;strokeWidth=1.4;" value="查询图书" vertex="1">
+          <mxGeometry height="38" width="240" x="410" y="284" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-buy" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fontColor=#1E293B;fillColor=#FFFFFF;strokeColor=#34D399;strokeWidth=1.4;" value="购买图书" vertex="1">
+          <mxGeometry height="38" width="240" x="410" y="332" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-add-book" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fontColor=#1E293B;fillColor=#FFFFFF;strokeColor=#F59E0B;strokeWidth=1.4;" value="录入新图书" vertex="1">
+          <mxGeometry height="38" width="240" x="410" y="426" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-modify-book" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fontColor=#1E293B;fillColor=#FFFFFF;strokeColor=#F59E0B;strokeWidth=1.4;" value="修改图书信息" vertex="1">
+          <mxGeometry height="38" width="240" x="410" y="474" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-import" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fontColor=#1E293B;fillColor=#FFFFFF;strokeColor=#F59E0B;strokeWidth=1.4;" value="进货" vertex="1">
+          <mxGeometry height="38" width="240" x="410" y="522" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-create-user" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fontColor=#1E293B;fillColor=#FFFFFF;strokeColor=#F59E0B;strokeWidth=1.4;" value="创建用户" vertex="1">
+          <mxGeometry height="38" width="240" x="410" y="570" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-report-import" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fontColor=#1E293B;fillColor=#FFFFFF;strokeColor=#8B5CF6;strokeWidth=1.4;" value="查看采购信息" vertex="1">
+          <mxGeometry height="38" width="240" x="410" y="664" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-report-sales" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fontColor=#1E293B;fillColor=#FFFFFF;strokeColor=#8B5CF6;strokeWidth=1.4;" value="查看销售情况" vertex="1">
+          <mxGeometry height="38" width="240" x="410" y="712" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-report-profit" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fontColor=#1E293B;fillColor=#FFFFFF;strokeColor=#8B5CF6;strokeWidth=1.4;" value="查看盈利信息" vertex="1">
+          <mxGeometry height="38" width="240" x="410" y="760" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-report-emp" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fontColor=#1E293B;fillColor=#FFFFFF;strokeColor=#8B5CF6;strokeWidth=1.4;" value="查看员工工作情况报告" vertex="1">
+          <mxGeometry height="38" width="240" x="410" y="808" as="geometry" />
+        </mxCell>
+        <mxCell id="uc-report-log" parent="1" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fontColor=#1E293B;fillColor=#FFFFFF;strokeColor=#8B5CF6;strokeWidth=1.4;" value="查看系统工作日志" vertex="1">
+          <mxGeometry height="38" width="240" x="410" y="856" as="geometry" />
+        </mxCell>
+        <mxCell id="actor-guest" parent="1" style="shape=umlActor;verticalLabelPosition=middle;verticalAlign=middle;labelPosition=left;align=right;spacingRight=10;html=1;outlineConnect=0;fontSize=13;fontStyle=1;fontColor=#1E293B;fillColor=#EFF6FF;strokeColor=#2563EB;strokeWidth=1.5;" value="游客" vertex="1">
+          <mxGeometry height="60" width="32" x="128" y="107" as="geometry" />
+        </mxCell>
+        <mxCell id="actor-customer" parent="1" style="shape=umlActor;verticalLabelPosition=middle;verticalAlign=middle;labelPosition=left;align=right;spacingRight=10;html=1;outlineConnect=0;fontSize=13;fontStyle=1;fontColor=#1E293B;fillColor=#ECFDF5;strokeColor=#059669;strokeWidth=1.5;" value="顾客" vertex="1">
+          <mxGeometry height="60" width="32" x="128" y="273" as="geometry" />
+        </mxCell>
+        <mxCell id="actor-clerk" parent="1" style="shape=umlActor;verticalLabelPosition=middle;verticalAlign=middle;labelPosition=left;align=right;spacingRight=10;html=1;outlineConnect=0;fontSize=13;fontStyle=1;fontColor=#1E293B;fillColor=#FFFBEB;strokeColor=#D97706;strokeWidth=1.5;" value="销售人员" vertex="1">
+          <mxGeometry height="60" width="32" x="128" y="487" as="geometry" />
+        </mxCell>
+        <mxCell id="actor-manager" parent="1" style="shape=umlActor;verticalLabelPosition=middle;verticalAlign=middle;labelPosition=left;align=right;spacingRight=10;html=1;outlineConnect=0;fontSize=13;fontStyle=1;fontColor=#1E293B;fillColor=#F5F3FF;strokeColor=#7C3AED;strokeWidth=1.5;" value="店长" vertex="1">
+          <mxGeometry height="60" width="32" x="128" y="749" as="geometry" />
+        </mxCell>
+        <mxCell id="gen-customer-guest" edge="1" parent="1" source="actor-customer" style="endArrow=block;endFill=0;endSize=10;html=1;strokeColor=#475569;strokeWidth=1.5;sourcePerimeterSpacing=6;targetPerimeterSpacing=6;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" target="actor-guest" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="gen-clerk-customer" edge="1" parent="1" source="actor-clerk" style="endArrow=block;endFill=0;endSize=10;html=1;strokeColor=#475569;strokeWidth=1.5;sourcePerimeterSpacing=6;targetPerimeterSpacing=6;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" target="actor-customer" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="gen-manager-clerk" edge="1" parent="1" source="actor-manager" style="endArrow=block;endFill=0;endSize=10;html=1;strokeColor=#475569;strokeWidth=1.5;sourcePerimeterSpacing=6;targetPerimeterSpacing=6;exitX=0.5;exitY=0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;entryPerimeter=0;" target="actor-clerk" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc-guest-reg" edge="1" parent="1" source="actor-guest" style="endArrow=none;html=1;strokeColor=#64748B;strokeWidth=1.3;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="uc-register" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc-guest-login" edge="1" parent="1" source="actor-guest" style="endArrow=none;html=1;strokeColor=#64748B;strokeWidth=1.3;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="uc-login" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc-cust-logout" edge="1" parent="1" source="actor-customer" style="endArrow=none;html=1;strokeColor=#64748B;strokeWidth=1.3;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="uc-logout" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc-cust-query" edge="1" parent="1" source="actor-customer" style="endArrow=none;html=1;strokeColor=#64748B;strokeWidth=1.3;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="uc-query" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc-cust-buy" edge="1" parent="1" source="actor-customer" style="endArrow=none;html=1;strokeColor=#64748B;strokeWidth=1.3;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="uc-buy" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc-clerk-add" edge="1" parent="1" source="actor-clerk" style="endArrow=none;html=1;strokeColor=#64748B;strokeWidth=1.3;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="uc-add-book" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc-clerk-modify" edge="1" parent="1" source="actor-clerk" style="endArrow=none;html=1;strokeColor=#64748B;strokeWidth=1.3;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="uc-modify-book" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc-clerk-import" edge="1" parent="1" source="actor-clerk" style="endArrow=none;html=1;strokeColor=#64748B;strokeWidth=1.3;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="uc-import" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc-clerk-user" edge="1" parent="1" source="actor-clerk" style="endArrow=none;html=1;strokeColor=#64748B;strokeWidth=1.3;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="uc-create-user" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc-mgr-import" edge="1" parent="1" source="actor-manager" style="endArrow=none;html=1;strokeColor=#64748B;strokeWidth=1.3;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="uc-report-import" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc-mgr-sales" edge="1" parent="1" source="actor-manager" style="endArrow=none;html=1;strokeColor=#64748B;strokeWidth=1.3;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="uc-report-sales" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc-mgr-profit" edge="1" parent="1" source="actor-manager" style="endArrow=none;html=1;strokeColor=#64748B;strokeWidth=1.3;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="uc-report-profit" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc-mgr-emp" edge="1" parent="1" source="actor-manager" style="endArrow=none;html=1;strokeColor=#64748B;strokeWidth=1.3;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="uc-report-emp" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="assoc-mgr-log" edge="1" parent="1" source="actor-manager" style="endArrow=none;html=1;strokeColor=#64748B;strokeWidth=1.3;exitX=1;exitY=0.5;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="uc-report-log" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-box" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontSize=11;fontStyle=1;fontColor=#475569;fillColor=#F8FAFC;strokeColor=#E2E8F0;strokeWidth=1;" value="图例说明" vertex="1">
+          <mxGeometry height="74" width="232" x="24" y="854" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-gen-line" edge="1" parent="1" style="endArrow=block;endFill=0;endSize=8;html=1;strokeColor=#475569;strokeWidth=1.4;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="40" y="889" as="sourcePoint" />
+            <mxPoint x="84" y="889" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend-gen-text" parent="1" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=11;fontColor=#475569;strokeColor=none;fillColor=none;" value="权限继承（含父角色用例）" vertex="1">
+          <mxGeometry height="22" width="156" x="92" y="878" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-assoc-line" edge="1" parent="1" style="endArrow=none;html=1;strokeColor=#64748B;strokeWidth=1.3;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="40" y="912" as="sourcePoint" />
+            <mxPoint x="84" y="912" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend-assoc-text" parent="1" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=11;fontColor=#475569;strokeColor=none;fillColor=none;" value="角色可执行对应新增用例" vertex="1">
+          <mxGeometry height="22" width="156" x="92" y="901" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
