@@ -1,7 +1,12 @@
 # ---------------------------------------------------------------------------
 # GoogleTest discovery: prefer a locally installed package, otherwise fetch
 # ---------------------------------------------------------------------------
-find_package(GTest QUIET)
+if(APPLE)
+    # Prefer Homebrew over auto-activated Conda base environments on macOS
+    find_package(GTest QUIET HINTS /opt/homebrew /usr/local)
+else()
+    find_package(GTest QUIET)
+endif()
 
 if(NOT GTest_FOUND)
     include(FetchContent)
@@ -37,10 +42,8 @@ endfunction()
 # Unit Tests (test/unit/*_test.cpp)
 #   Run with: ctest --test-dir build -L unit --output-on-failure
 # ---------------------------------------------------------------------------
-set(BOOKSTORE_UNIT_TEST_SOURCES
-    # Add your unit test files here as you write them, e.g.:
-    # unit/block_list_test.cpp
-    # unit/utf8_validator_test.cpp
+file(GLOB BOOKSTORE_UNIT_TEST_SOURCES CONFIGURE_DEPENDS
+    "unit/*_test.cpp"
 )
 
 if(BOOKSTORE_UNIT_TEST_SOURCES)
@@ -51,9 +54,8 @@ endif()
 # Integration Tests (test/integration/*_test.cpp)
 #   Run with: ctest --test-dir build -L integration --output-on-failure
 # ---------------------------------------------------------------------------
-set(BOOKSTORE_INTEGRATION_TEST_SOURCES
-    # Add your integration test files here as you write them, e.g.:
-    # integration/persistence_test.cpp
+file(GLOB BOOKSTORE_INTEGRATION_TEST_SOURCES CONFIGURE_DEPENDS
+    "integration/*_test.cpp"
 )
 
 if(BOOKSTORE_INTEGRATION_TEST_SOURCES)

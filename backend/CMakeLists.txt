@@ -5,10 +5,8 @@
 #   IMPORTANT: Never put `int main()` in bookstore_core so CLI, Server, and
 #   GoogleTest binaries can all link against the same core library.
 # ---------------------------------------------------------------------------
-set(BOOKSTORE_CORE_SOURCES
-    # Add your .cpp implementation files under src/ here as you build modules, e.g.:
-    # src/storage/block_list.cpp
-    # src/account/account_manager.cpp
+file(GLOB_RECURSE BOOKSTORE_CORE_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
 )
 
 if(BOOKSTORE_CORE_SOURCES)
