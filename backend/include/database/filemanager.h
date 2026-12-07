@@ -14,6 +14,8 @@ private:
 public:
     explicit FileManager(std::string file_path);
 
+    FileManager(const FileManager& other) = delete;
+
     /**
      * @brief 计算文件大小
      */
