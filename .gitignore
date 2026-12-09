@@ -90,3 +90,6 @@ yarn-debug.log*
 __pycache__/
 *.pyc
 .venv/
+
+# ==================== Codegraph ===================
+.codegraph/
