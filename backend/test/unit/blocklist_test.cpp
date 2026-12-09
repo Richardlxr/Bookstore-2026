@@ -1,4 +1,5 @@
 #include "database/blocklist.h"
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -197,16 +198,140 @@ TEST_F(BlockListTest, Initialization) {
               database::BlockListTestPeer::block_max_data(test_blocklist, 0).value);
 }
 
-TEST_F(BlockListTest, DISABLED_InsertAndExist) {
-    // TODO: Insert entries and verify Exist() for present and absent (key, value) pairs.
+TEST_F(BlockListTest, InsertAndExist) {
+    database::BlockList<char[61], int> test_blocklist(metadata_path_, data_path_);
+
+    ASSERT_EQ(0, database::BlockListTestPeer::block_count(test_blocklist));
+    ASSERT_EQ(0, database::BlockListTestPeer::metadata_count(test_blocklist));
+
+    // 准备测试数据
+    TestMetaData<char[61], int> test_metadata{};
+    Data<char[61], int> test_data_1{};
+    Data<char[61], int> test_data_2{};
+    Data<char[61], int> null_test_data{};
+
+    std::strcpy(test_data_1.key, "a");
+    std::strcpy(test_data_2.key, "this is a test");
+
+    test_data_1.value = 1;
+    test_data_2.value = 2;
+
+    // 准备 metadata
+    test_metadata.offset = 0;
+    test_metadata.size = 2;
+    test_metadata.max_data = (test_data_2 > test_data_1) ? test_data_2 : test_data_1;
+
+    //  插入
+    test_blocklist.Insert(test_data_2);
+    test_blocklist.Insert(test_data_1);
+
+    test_blocklist.flush();
+
+    // 检查具体数据
+    ASSERT_EQ(1, database::BlockListTestPeer::metadata_count(test_blocklist));
+    ASSERT_EQ(1, database::BlockListTestPeer::block_count(test_blocklist));
+
+    ASSERT_EQ(sizeof(test_metadata),
+              database::BlockListTestPeer::metadata_entry_size(test_blocklist));
+
+    const auto& metadata_vector = database::BlockListTestPeer::metadata(test_blocklist);
+
+    EXPECT_EQ(1, metadata_vector.size());
+
+    EXPECT_EQ(test_metadata.size, metadata_vector[0].size);
+
+    EXPECT_STREQ(test_metadata.max_data.key, metadata_vector[0].max_data.key);
+    EXPECT_EQ(test_metadata.max_data.value, metadata_vector[0].max_data.value);
+
+    EXPECT_EQ(test_metadata.offset, metadata_vector[0].offset);
+
+    EXPECT_EQ(0, database::BlockListTestPeer::block_offset(test_blocklist, 0));
+
+    EXPECT_EQ(2, database::BlockListTestPeer::block_size(test_blocklist, 0));
+
+    EXPECT_STREQ(test_data_2.key,
+                 database::BlockListTestPeer::block_max_data(test_blocklist, 0).key);
+    EXPECT_EQ(test_data_2.value,
+              database::BlockListTestPeer::block_max_data(test_blocklist, 0).value);
+
+    // 检查Exist
+    ASSERT_TRUE(test_blocklist.Exist(test_data_2));
+    ASSERT_TRUE(test_blocklist.Exist(test_data_1));
 }
 
-TEST_F(BlockListTest, DISABLED_FindMultiValue) {
-    // TODO: Insert multiple values under the same key and verify Find(key) returns them in order.
-}
+TEST_F(BlockListTest, DISABLED_FindMultiValue) {}
 
-TEST_F(BlockListTest, DISABLED_Split) {
-    // TODO: Insert enough entries to trigger Split() and verify lookup/Find across multiple blocks.
+TEST_F(BlockListTest, Split) {
+    database::BlockList<char[61], int, 4> test_blocklist(metadata_path_, data_path_);
+
+    ASSERT_EQ(0, database::BlockListTestPeer::block_count(test_blocklist));
+    ASSERT_EQ(0, database::BlockListTestPeer::metadata_count(test_blocklist));
+
+    // 准备测试数据
+    TestMetaData<char[61], int> test_metadata1{};
+    TestMetaData<char[61], int> test_metadata2{};
+    Data<char[61], int> test_data_1{};
+    Data<char[61], int> test_data_2{};
+    Data<char[61], int> test_data_3{};
+    Data<char[61], int> test_data_4{};
+    Data<char[61], int> null_test_data{};
+
+    std::strcpy(test_data_1.key, "a");
+    std::strcpy(test_data_2.key, "b");
+    std::strcpy(test_data_3.key, "d");
+    std::strcpy(test_data_4.key, "d");
+
+    test_data_1.value = 1;
+    test_data_2.value = 2;
+    test_data_3.value = 3;
+    test_data_4.value = 4;
+
+    // 准备 metadata
+    test_metadata1.offset = 0;
+    test_metadata1.size = 2;
+    test_metadata1.max_data = (test_data_2 > test_data_1) ? test_data_2 : test_data_1;
+
+    test_metadata2.offset = 0 + sizeof(std::array<Data<char[61], int>, 4>);
+    test_metadata2.size = 2;
+    test_metadata2.max_data = (test_data_4 > test_data_3) ? test_data_4 : test_data_3;
+
+    // 插入
+    test_blocklist.Insert(test_data_4);
+    test_blocklist.Insert(test_data_3);
+    test_blocklist.Insert(test_data_2);
+    test_blocklist.Insert(test_data_1);
+
+    // 检查具体数据
+    ASSERT_EQ(2, database::BlockListTestPeer::metadata_count(test_blocklist));
+    ASSERT_EQ(2, database::BlockListTestPeer::block_count(test_blocklist));
+
+    ASSERT_EQ(sizeof(test_metadata1),
+              database::BlockListTestPeer::metadata_entry_size(test_blocklist));
+
+    const auto& metadata_vector = database::BlockListTestPeer::metadata(test_blocklist);
+
+    ASSERT_EQ(2, metadata_vector.size());
+
+    EXPECT_EQ(2, metadata_vector[0].size);
+    EXPECT_EQ(2, metadata_vector[1].size);
+
+    EXPECT_STREQ(test_metadata1.max_data.key, metadata_vector[0].max_data.key);
+    EXPECT_EQ(test_metadata1.max_data.value, metadata_vector[0].max_data.value);
+    EXPECT_EQ(test_metadata1.offset, metadata_vector[0].offset);
+
+    EXPECT_STREQ(test_metadata2.max_data.key, metadata_vector[1].max_data.key);
+    EXPECT_EQ(test_metadata2.max_data.value, metadata_vector[1].max_data.value);
+    EXPECT_EQ(test_metadata2.offset, metadata_vector[1].offset);
+
+    EXPECT_STREQ(test_data_2.key,
+                 database::BlockListTestPeer::block_max_data(test_blocklist, 0).key);
+    EXPECT_EQ(test_data_2.value,
+              database::BlockListTestPeer::block_max_data(test_blocklist, 0).value);
+
+    EXPECT_STREQ(test_data_4.key,
+                 database::BlockListTestPeer::block_max_data(test_blocklist, 1).key);
+    EXPECT_EQ(test_data_4.value,
+              database::BlockListTestPeer::block_max_data(test_blocklist, 1).value);
 }
 
 TEST_F(BlockListTest, DISABLED_EraseAndMerge) {
