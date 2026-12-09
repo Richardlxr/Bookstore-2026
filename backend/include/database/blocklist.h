@@ -2,6 +2,7 @@
 #include "error/error.h"
 #include "filemanager.h"
 #include <array>
+#include <cassert>
 #include <cstddef>
 #include <ios>
 #include <optional>
@@ -23,18 +24,35 @@ template <class KEY, class VALUE> struct Data {
     KEY key;
     VALUE value;
 
-    friend inline bool operator<(const Data& data1, const Data& data2) {
-        if (data1.key != data2.key) {
-            return data1.key < data2.key;
+private:
+    static int compare_key(const KEY& a, const KEY& b) {
+        if constexpr (std::is_array_v<KEY> && std::is_same_v<std::remove_extent_t<KEY>, char>) {
+            return std::strcmp(a, b);
+        } else {
+            if (a < b)
+                return -1;
+            if (b < a)
+                return 1;
+            return 0;
         }
+    }
+
+public:
+    friend inline bool operator<(const Data& data1, const Data& data2) {
+        int cmp = compare_key(data1.key, data2.key);
+
+        if (cmp != 0) {
+            return cmp < 0;
+        }
+
         return data1.value < data2.value;
     }
+
     friend inline bool operator==(const Data& data1, const Data& data2) {
-        return data1.key == data2.key && data1.value == data2.value;
+        return compare_key(data1.key, data2.key) == 0 && data1.value == data2.value;
     }
-    friend inline bool operator>(const Data& data1, const Data& data2) {
-        return !(data1 < data2) && !(data1 == data2);
-    }
+
+    friend inline bool operator>(const Data& data1, const Data& data2) { return data2 < data1; }
 
     Data() : key{}, value{} {}
 };
@@ -96,6 +114,12 @@ private:
      */
     void set_meta_data();
 
+    /**
+     * @brief Binary search metadata_ to locate the target block index for a given entry
+     *
+     * @param val Entry to locate
+     * @return Index of the target block in metadata_
+     */
     inline std::size_t find_target_metadata(const Data<KEY, VALUE>& val) const {
         std::size_t left = 0;
         std::size_t right = block_count_ - 1;
@@ -104,7 +128,7 @@ private:
             std::size_t mid = left + (right - left) / 2;
             const MetaData& it = metadata_[mid];
 
-            if (it < val) {
+            if (it.max_data < val) {
                 left = mid + 1;
             } else {
                 right = mid;
@@ -113,14 +137,26 @@ private:
         return right;
     }
 
+    /**
+     * @brief Binary search within a sorted block to find the insertion index for a given entry
+     *
+     * @param data Block buffer containing sorted entries
+     * @param size Number of valid entries in the search range
+     * @param val Entry to insert
+     * @return Insertion index within the block
+     * @throws bookstore::BookStoreError if an identical entry already exists
+     */
     inline std::size_t
     find_insert_pos_in_block(const Block& data, std::size_t size, const Data<KEY, VALUE>& val) {
+        assert(size > 0 && size <= Capacity);
+
         std::size_t left_ = 0;
         std::size_t right_ = size - 1;
 
         while (left_ < right_) {
             std::size_t mid_ = left_ + (right_ - left_) / 2;
             const Data<KEY, VALUE>& mid_data = data[mid_];
+
             if (mid_data < val) {
                 left_ = mid_ + 1;
             } else if (mid_data == val) {
@@ -129,7 +165,12 @@ private:
                 right_ = mid_;
             }
         }
-        return right_;
+
+        if (data[left_] == val) {
+            throw bookstore::BookStoreError("Same data already exists.");
+        }
+
+        return data[left_] < val ? left_ + 1 : left_;
     }
 
 public:
@@ -139,9 +180,10 @@ public:
      * @param metadata_path Path to the metadata file
      * @param data_path Path to the block data file
      */
-    BlockList(std::string metadata_path, std::string data_path);
+    BlockList(const std::string& metadata_path, const std::string& data_path);
 
-    BlockList(const Block& other) = delete;
+    BlockList(const BlockList& other) = delete;
+    BlockList& operator=(const BlockList& other) = delete;
 
     /**
      * @brief Flush pending in-memory metadata changes to disk

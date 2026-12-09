@@ -1,5 +1,6 @@
 #pragma once
 #include "blocklist.h"
+#include "database/filemanager.h"
 #include "error/error.h"
 #include <cassert>
 #include <cstddef>
@@ -10,7 +11,8 @@ namespace database {
 // ==================== Constructor & Destructor ====================
 
 template <class KEY, class VALUE, std::size_t Capacity>
-BlockList<KEY, VALUE, Capacity>::BlockList(std::string metadata_path, std::string data_path)
+BlockList<KEY, VALUE, Capacity>::BlockList(const std::string& metadata_path,
+                                           const std::string& data_path)
     : metadata_path_(metadata_path), data_path_(data_path), metadata_manager_(metadata_path),
       data_manager_(data_path) {
     read_meta_data();
@@ -35,10 +37,10 @@ void BlockList<KEY, VALUE, Capacity>::read_meta_data() {
 
 template <class KEY, class VALUE, std::size_t Capacity>
 void BlockList<KEY, VALUE, Capacity>::set_meta_data() {
-    std::streamoff offset = 0;
-    for (std::size_t i = 0; i < block_count_; ++i) {
-        metadata_manager_.write(offset, metadata_[i]);
-        offset += metadata_size_;
+    std::ofstream file(metadata_path_, std::ios::binary | std::ios::trunc);
+    // 重写
+    for (const auto& metadata : metadata_) {
+        file.write(reinterpret_cast<const char*>(&metadata), sizeof(MetaData));
     }
 }
 
@@ -55,8 +57,8 @@ void BlockList<KEY, VALUE, Capacity>::Merge(std::size_t left, std::size_t right)
 
     --block_count_;
 
-    MetaData left_ = metadata_[left];
-    MetaData right_ = metadata_[right];
+    MetaData& left_ = metadata_[left];
+    MetaData& right_ = metadata_[right];
 
     std::streamoff offset_left = left_.offset + data_size * left_.size;
     std::streamoff offset_right = right_.offset;
@@ -70,42 +72,55 @@ void BlockList<KEY, VALUE, Capacity>::Merge(std::size_t left, std::size_t right)
     left_.size += right_.size;
     left_.max_data = right_.max_data;
 
-    metadata_.erase(right);
+    metadata_.erase(metadata_.begin() + right);
 
+    assert(right < metadata_.size());
+    assert(right == left + 1);
+    assert(metadata_[left].size + metadata_[right].size <= Capacity);
     dirty_metadata_ = true;
 }
 
 template <class KEY, class VALUE, std::size_t Capacity>
 void BlockList<KEY, VALUE, Capacity>::Split(std::size_t target) {
+    assert(target < metadata_.size());
 
-    MetaData& metadata_need_split = metadata_[target];
+    // 拷贝原元数据，避免 vector 扩容导致引用失效
+    const MetaData old_metadata = metadata_[target];
 
-    MetaData& last_metadata = metadata_[block_count_ - 1];
+    assert(old_metadata.size >= 2);
+    assert(old_metadata.size <= Capacity);
+
+    // 一次性读取整个原始块
+    Block old_data = data_manager_.read<Block>(old_metadata.offset);
+
+    std::size_t left_size = old_metadata.size / 2;
+    std::size_t right_size = old_metadata.size - left_size;
+
+    // 构造右块
+    Block right_data{};
+
+    for (std::size_t i = 0; i < right_size; ++i) {
+        right_data[i] = old_data[left_size + i];
+    }
+
+    // 构造左块元数据
+    MetaData left_metadata = old_metadata;
+    left_metadata.size = left_size;
+    left_metadata.max_data = old_data[left_size - 1];
+
+    // 构造右块元数据
+    MetaData right_metadata{};
+    right_metadata.size = right_size;
+    right_metadata.max_data = right_data[right_size - 1];
+    right_metadata.offset = data_manager_.append(right_data);
+
+    // 插入右块元数据
+    metadata_.insert(metadata_.begin() + target + 1, right_metadata);
+
+    // 更新左块元数据
+    metadata_[target] = left_metadata;
 
     ++block_count_;
-
-    MetaData new_metadata_right;
-    new_metadata_right.max_data = metadata_need_split.max_data;
-    new_metadata_right.size = metadata_need_split.size - (metadata_need_split.size / 2);
-
-    std::size_t copy_begin = metadata_need_split.size / 2;
-    std::size_t copy_end = metadata_need_split.size - 1;
-
-    Block added_data;
-
-    std::streamoff offset_of_data = metadata_need_split.offset + (copy_begin)*data_size;
-
-    for (std::size_t i = 0; i < copy_end - copy_begin + 1; ++i) {
-        added_data[i] = data_manager_.read<Data<KEY, VALUE>>(offset_of_data);
-        offset_of_data += data_size;
-    }
-    new_metadata_right.offset = data_manager_.append(added_data); // 在最后追加
-    metadata_.insert(target + 1, new_metadata_right);
-
-    metadata_need_split.size /= 2;
-    metadata_need_split.max_data = data_manager_.read<Data<KEY, VALUE>>(
-        metadata_need_split.offset + data_size * (metadata_need_split.size - 1));
-
     dirty_metadata_ = true;
 }
 
@@ -113,13 +128,26 @@ void BlockList<KEY, VALUE, Capacity>::Split(std::size_t target) {
 
 template <class KEY, class VALUE, std::size_t Capacity>
 void BlockList<KEY, VALUE, Capacity>::Insert(const Data<KEY, VALUE>& val) {
+    if (block_count_ == 0) {
+        MetaData first_metadata;
+        first_metadata.max_data = val;
+        first_metadata.size = 1;
+
+        Block data;
+        data[0] = val;
+        first_metadata.offset = data_manager_.append(data);
+        metadata_.push_back(first_metadata);
+        ++block_count_;
+        return;
+    }
+
     std::size_t target = find_target_metadata(val);
 
     MetaData& target_metadata = metadata_[target];
 
     try {
         Block data = data_manager_.read<Block>(target_metadata.offset);
-        std::size_t size = target_metadata.size - 1;
+        std::size_t size = target_metadata.size;
 
         std::size_t right_ = find_insert_pos_in_block(data, size, val);
 
@@ -141,7 +169,6 @@ void BlockList<KEY, VALUE, Capacity>::Insert(const Data<KEY, VALUE>& val) {
         if (target_metadata.max_data < val) {
             target_metadata.max_data = val;
         }
-
         if (target_metadata.size == Capacity) {
             Split(target);
         }
@@ -157,7 +184,33 @@ void BlockList<KEY, VALUE, Capacity>::Erase(const Data<KEY, VALUE>& val) {
 
 template <class KEY, class VALUE, std::size_t Capacity>
 bool BlockList<KEY, VALUE, Capacity>::Exist(const Data<KEY, VALUE>& val) {
-    // TODO: return
+    if (block_count_ == 0) {
+        return false;
+    }
+    std::size_t target = find_target_metadata(val);
+
+    MetaData& target_metadata = metadata_[target];
+
+    Block data = data_manager_.read<Block>(target_metadata.offset);
+    std::size_t size = target_metadata.size;
+
+    std::size_t left_ = 0;
+    std::size_t right_ = size;
+
+    while (left_ < right_) {
+        std::size_t mid_ = left_ + (right_ - left_) / 2;
+        const Data<KEY, VALUE>& mid_data = data[mid_];
+
+        if (mid_data < val) {
+            left_ = mid_ + 1;
+        } else if (mid_data == val) {
+            return true;
+        } else {
+            right_ = mid_;
+        }
+    }
+
+    return false;
 }
 
 template <class KEY, class VALUE, std::size_t Capacity>
