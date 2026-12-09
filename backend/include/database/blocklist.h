@@ -1,4 +1,5 @@
 #pragma once
+#include "error/error.h"
 #include "filemanager.h"
 #include <array>
 #include <cstddef>
@@ -41,6 +42,12 @@ template <class KEY, class VALUE> struct Data {
 /**
  * @brief Disk-backed unrolled linked list supporting multi-value keys
  *
+ * @note Core invariants:
+ * - Intra-block ordering: the valid entries `[0, size)` inside each block are always kept
+ *   sorted in ascending `(key, value)` order (so the maximum entry is at index `size - 1`).
+ * - Inter-block ordering: logical directory entries in `metadata_` remain sorted in ascending
+ *   order, while physical block offsets in the data file are decoupled from logical order.
+ *
  * @tparam KEY Key type
  * @tparam VALUE Value type
  * @tparam Capacity Maximum number of entries per block (must be >= 4)
@@ -62,11 +69,14 @@ private:
         Data<KEY, VALUE> max_data;
     };
 
-    std::size_t metadata_size_ = sizeof(MetaData);
+    using Block = std::array<Data<KEY, VALUE>, Capacity>;
+
+    static constexpr std::size_t metadata_size_ = sizeof(MetaData);
+    static constexpr std::size_t block_size_ = sizeof(Block);
+    static constexpr std::size_t data_size = sizeof(Data<KEY, VALUE>);
+
     std::vector<MetaData> metadata_;
     std::size_t block_count_;
-
-    using Block = std::array<Data<KEY, VALUE>, Capacity>;
 
     std::string metadata_path_;
     std::string data_path_;
@@ -85,6 +95,42 @@ private:
      * @brief Write in-memory block metadata back to the metadata file
      */
     void set_meta_data();
+
+    inline std::size_t find_target_metadata(const Data<KEY, VALUE>& val) const {
+        std::size_t left = 0;
+        std::size_t right = block_count_ - 1;
+
+        while (left < right) {
+            std::size_t mid = left + (right - left) / 2;
+            const MetaData& it = metadata_[mid];
+
+            if (it < val) {
+                left = mid + 1;
+            } else {
+                right = mid;
+            }
+        }
+        return right;
+    }
+
+    inline std::size_t
+    find_insert_pos_in_block(const Block& data, std::size_t size, const Data<KEY, VALUE>& val) {
+        std::size_t left_ = 0;
+        std::size_t right_ = size - 1;
+
+        while (left_ < right_) {
+            std::size_t mid_ = left_ + (right_ - left_) / 2;
+            const Data<KEY, VALUE>& mid_data = data[mid_];
+            if (mid_data < val) {
+                left_ = mid_ + 1;
+            } else if (mid_data == val) {
+                throw bookstore::BookStoreError("Same data already exists.");
+            } else {
+                right_ = mid_;
+            }
+        }
+        return right_;
+    }
 
 public:
     /**
