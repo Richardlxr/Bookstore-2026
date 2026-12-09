@@ -4,8 +4,8 @@
 #include <array>
 #include <cassert>
 #include <cstddef>
+#include <cstring>
 #include <ios>
-#include <optional>
 #include <string>
 #include <type_traits>
 #include <vector>
