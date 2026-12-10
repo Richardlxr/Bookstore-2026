@@ -258,7 +258,81 @@ TEST_F(BlockListTest, InsertAndExist) {
     ASSERT_TRUE(test_blocklist.Exist(test_data_1));
 }
 
-TEST_F(BlockListTest, DISABLED_FindMultiValue) {}
+TEST_F(BlockListTest, FindMultiValue) {
+    database::BlockList<char[61], int, 4> test_blocklist(metadata_path_, data_path_);
+
+    ASSERT_EQ(0, database::BlockListTestPeer::block_count(test_blocklist));
+    ASSERT_EQ(0, database::BlockListTestPeer::metadata_count(test_blocklist));
+
+    // 准备测试数据
+    Data<char[61], int> test_data_1{};
+    Data<char[61], int> test_data_2{};
+    Data<char[61], int> test_data_3{};
+    Data<char[61], int> test_data_4{};
+
+    std::strcpy(test_data_1.key, "a");
+    std::strcpy(test_data_2.key, "b");
+    std::strcpy(test_data_3.key, "b");
+    std::strcpy(test_data_4.key, "d");
+
+    test_data_1.value = 1;
+    test_data_2.value = 2;
+    test_data_3.value = 3;
+    test_data_4.value = 4;
+
+    // 检查空 BlockList
+    EXPECT_TRUE(test_blocklist.Find(test_data_2.key).empty());
+
+    // 插入三个元素，检查单个 block 内的多值查询
+    test_blocklist.Insert(test_data_3);
+    test_blocklist.Insert(test_data_2);
+    test_blocklist.Insert(test_data_1);
+
+    ASSERT_EQ(1, database::BlockListTestPeer::block_count(test_blocklist));
+
+    auto result = test_blocklist.Find(test_data_2.key);
+    ASSERT_EQ(2, result.size());
+    EXPECT_EQ(2, result[0]);
+    EXPECT_EQ(3, result[1]);
+
+    // 插入第四个元素，使相同 key 的元素分布在两个 block 中
+    test_blocklist.Insert(test_data_4);
+
+    ASSERT_EQ(2, database::BlockListTestPeer::block_count(test_blocklist));
+    ASSERT_EQ(2, database::BlockListTestPeer::metadata_count(test_blocklist));
+
+    EXPECT_EQ(2, database::BlockListTestPeer::block_size(test_blocklist, 0));
+    EXPECT_EQ(2, database::BlockListTestPeer::block_size(test_blocklist, 1));
+
+    EXPECT_STREQ("b", database::BlockListTestPeer::block_max_data(test_blocklist, 0).key);
+    EXPECT_EQ(2, database::BlockListTestPeer::block_max_data(test_blocklist, 0).value);
+    EXPECT_STREQ("d", database::BlockListTestPeer::block_max_data(test_blocklist, 1).key);
+    EXPECT_EQ(4, database::BlockListTestPeer::block_max_data(test_blocklist, 1).value);
+
+    // 检查跨 block 的多值查询
+    result = test_blocklist.Find(test_data_2.key);
+    ASSERT_EQ(2, result.size());
+    EXPECT_EQ(2, result[0]);
+    EXPECT_EQ(3, result[1]);
+
+    // 检查首尾元素
+    result = test_blocklist.Find(test_data_1.key);
+    ASSERT_EQ(1, result.size());
+    EXPECT_EQ(1, result[0]);
+
+    result = test_blocklist.Find(test_data_4.key);
+    ASSERT_EQ(1, result.size());
+    EXPECT_EQ(4, result[0]);
+
+    // 检查不存在的 key：小于最小值、位于中间、大于最大值
+    char missing_key_1[61] = "0";
+    char missing_key_2[61] = "c";
+    char missing_key_3[61] = "z";
+
+    EXPECT_TRUE(test_blocklist.Find(missing_key_1).empty());
+    EXPECT_TRUE(test_blocklist.Find(missing_key_2).empty());
+    EXPECT_TRUE(test_blocklist.Find(missing_key_3).empty());
+}
 
 TEST_F(BlockListTest, Split) {
     database::BlockList<char[61], int, 4> test_blocklist(metadata_path_, data_path_);
@@ -420,10 +494,189 @@ TEST_F(BlockListTest, EraseAndMerge) {
     EXPECT_EQ(test_data_4.value, actual_data[2].value);
 }
 
-TEST_F(BlockListTest, DISABLED_Modify) {
-    // TODO: Verify Modify() behavior for both existing and non-existing entries.
+TEST_F(BlockListTest, Modify) {
+    database::BlockList<char[61], int> test_blocklist(metadata_path_, data_path_);
+
+    // 准备测试数据
+    Data<char[61], int> test_data_1{};
+    Data<char[61], int> test_data_2{};
+    Data<char[61], int> test_data_3{};
+    Data<char[61], int> new_test_data_1{};
+    Data<char[61], int> new_test_data_2{};
+    Data<char[61], int> new_test_data_3{};
+
+    std::strcpy(test_data_1.key, "a");
+    std::strcpy(test_data_2.key, "b");
+    std::strcpy(test_data_3.key, "d");
+    std::strcpy(new_test_data_1.key, "b");
+    std::strcpy(new_test_data_2.key, "a");
+    std::strcpy(new_test_data_3.key, "c");
+
+    test_data_1.value = 1;
+    test_data_2.value = 2;
+    test_data_3.value = 3;
+    new_test_data_1.value = 4;
+    new_test_data_2.value = 0;
+    new_test_data_3.value = 5;
+
+    // 插入
+    test_blocklist.Insert(test_data_3);
+    test_blocklist.Insert(test_data_2);
+    test_blocklist.Insert(test_data_1);
+
+    // 只修改 value
+    test_blocklist.Modify(test_data_2, new_test_data_1);
+
+    EXPECT_FALSE(test_blocklist.Exist(test_data_2));
+    EXPECT_TRUE(test_blocklist.Exist(new_test_data_1));
+
+    auto result = test_blocklist.Find(test_data_2.key);
+    ASSERT_EQ(1, result.size());
+    EXPECT_EQ(4, result[0]);
+
+    // 同时修改 key 和 value，将原本最大的元素移动到最前面
+    test_blocklist.Modify(test_data_3, new_test_data_2);
+
+    EXPECT_FALSE(test_blocklist.Exist(test_data_3));
+    EXPECT_TRUE(test_blocklist.Exist(new_test_data_2));
+    EXPECT_TRUE(test_blocklist.Exist(test_data_1));
+
+    // 修改不存在的元素，不应该插入新的数据
+    test_blocklist.Modify(test_data_3, new_test_data_3);
+
+    EXPECT_FALSE(test_blocklist.Exist(test_data_3));
+    EXPECT_FALSE(test_blocklist.Exist(new_test_data_3));
+
+    // 检查 metadata
+    ASSERT_EQ(1, database::BlockListTestPeer::block_count(test_blocklist));
+    ASSERT_EQ(1, database::BlockListTestPeer::metadata_count(test_blocklist));
+
+    const auto& metadata_vector = database::BlockListTestPeer::metadata(test_blocklist);
+
+    ASSERT_EQ(1, metadata_vector.size());
+    EXPECT_EQ(3, metadata_vector[0].size);
+    EXPECT_EQ(0, metadata_vector[0].offset);
+    EXPECT_STREQ(new_test_data_1.key, metadata_vector[0].max_data.key);
+    EXPECT_EQ(new_test_data_1.value, metadata_vector[0].max_data.value);
+
+    // 检查修改后 data 文件中元素的实际排列
+    test_blocklist.flush();
+
+    std::ifstream data_file(data_path_, std::ios::binary);
+    ASSERT_TRUE(data_file.is_open());
+
+    data_file.seekg(metadata_vector[0].offset);
+    ASSERT_TRUE(data_file.good());
+
+    std::array<Data<char[61], int>, 3> actual_data{};
+
+    data_file.read(reinterpret_cast<char*>(actual_data.data()), sizeof(actual_data));
+    ASSERT_TRUE(data_file.good());
+
+    EXPECT_STREQ(new_test_data_2.key, actual_data[0].key);
+    EXPECT_EQ(new_test_data_2.value, actual_data[0].value);
+
+    EXPECT_STREQ(test_data_1.key, actual_data[1].key);
+    EXPECT_EQ(test_data_1.value, actual_data[1].value);
+
+    EXPECT_STREQ(new_test_data_1.key, actual_data[2].key);
+    EXPECT_EQ(new_test_data_1.value, actual_data[2].value);
 }
 
-TEST_F(BlockListTest, DISABLED_Persistence) {
-    // TODO: Destroy/flush a BlockList instance, reopen with the same file paths, and verify data.
+TEST_F(BlockListTest, Persistence) {
+    // 准备测试数据
+    Data<char[61], int> test_data_1{};
+    Data<char[61], int> test_data_2{};
+    Data<char[61], int> test_data_3{};
+    Data<char[61], int> test_data_4{};
+
+    std::strcpy(test_data_1.key, "a");
+    std::strcpy(test_data_2.key, "b");
+    std::strcpy(test_data_3.key, "b");
+    std::strcpy(test_data_4.key, "d");
+
+    test_data_1.value = 1;
+    test_data_2.value = 2;
+    test_data_3.value = 3;
+    test_data_4.value = 4;
+
+    // 第一次构造 BlockList，插入数据并触发 Split
+    {
+        database::BlockList<char[61], int, 4> test_blocklist(metadata_path_, data_path_);
+
+        ASSERT_EQ(0, database::BlockListTestPeer::block_count(test_blocklist));
+        ASSERT_EQ(0, database::BlockListTestPeer::metadata_count(test_blocklist));
+
+        test_blocklist.Insert(test_data_4);
+        test_blocklist.Insert(test_data_3);
+        test_blocklist.Insert(test_data_2);
+        test_blocklist.Insert(test_data_1);
+
+        ASSERT_EQ(2, database::BlockListTestPeer::block_count(test_blocklist));
+
+        test_blocklist.flush();
+    }
+
+    // 第二次构造 BlockList，检查文件中恢复的 metadata 和 data
+    {
+        database::BlockList<char[61], int, 4> test_blocklist(metadata_path_, data_path_);
+
+        ASSERT_EQ(2, database::BlockListTestPeer::block_count(test_blocklist));
+        ASSERT_EQ(2, database::BlockListTestPeer::metadata_count(test_blocklist));
+
+        const auto& metadata_vector = database::BlockListTestPeer::metadata(test_blocklist);
+        ASSERT_EQ(2, metadata_vector.size());
+
+        EXPECT_EQ(2, metadata_vector[0].size);
+        EXPECT_EQ(2, metadata_vector[1].size);
+
+        EXPECT_EQ(0, metadata_vector[0].offset);
+        EXPECT_EQ(sizeof(std::array<Data<char[61], int>, 4>), metadata_vector[1].offset);
+
+        EXPECT_STREQ(test_data_2.key, metadata_vector[0].max_data.key);
+        EXPECT_EQ(test_data_2.value, metadata_vector[0].max_data.value);
+        EXPECT_STREQ(test_data_4.key, metadata_vector[1].max_data.key);
+        EXPECT_EQ(test_data_4.value, metadata_vector[1].max_data.value);
+
+        EXPECT_TRUE(test_blocklist.Exist(test_data_1));
+        EXPECT_TRUE(test_blocklist.Exist(test_data_2));
+        EXPECT_TRUE(test_blocklist.Exist(test_data_3));
+        EXPECT_TRUE(test_blocklist.Exist(test_data_4));
+
+        auto result = test_blocklist.Find(test_data_2.key);
+        ASSERT_EQ(2, result.size());
+        EXPECT_EQ(2, result[0]);
+        EXPECT_EQ(3, result[1]);
+
+        // 删除一个元素并触发 Merge
+        test_blocklist.Erase(test_data_2);
+
+        ASSERT_EQ(1, database::BlockListTestPeer::block_count(test_blocklist));
+        test_blocklist.flush();
+    }
+
+    // 第三次构造 BlockList，检查删除及合并后的结果是否正确保存
+    {
+        database::BlockList<char[61], int, 4> test_blocklist(metadata_path_, data_path_);
+
+        ASSERT_EQ(1, database::BlockListTestPeer::block_count(test_blocklist));
+        ASSERT_EQ(1, database::BlockListTestPeer::metadata_count(test_blocklist));
+
+        const auto& metadata_vector = database::BlockListTestPeer::metadata(test_blocklist);
+        ASSERT_EQ(1, metadata_vector.size());
+
+        EXPECT_EQ(3, metadata_vector[0].size);
+        EXPECT_EQ(0, metadata_vector[0].offset);
+        EXPECT_STREQ(test_data_4.key, metadata_vector[0].max_data.key);
+        EXPECT_EQ(test_data_4.value, metadata_vector[0].max_data.value);
+
+        EXPECT_TRUE(test_blocklist.Exist(test_data_1));
+        EXPECT_FALSE(test_blocklist.Exist(test_data_2));
+        EXPECT_TRUE(test_blocklist.Exist(test_data_3));
+        EXPECT_TRUE(test_blocklist.Exist(test_data_4));
+
+        auto result = test_blocklist.Find(test_data_2.key);
+        ASSERT_EQ(1, result.size());
+        EXPECT_EQ(3, result[0]);
+    }
 }
