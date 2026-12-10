@@ -4,14 +4,25 @@
 
 namespace database {
 
-FileManager::FileManager(std::string file_path) : file_path_(file_path) {
-    if (!std::filesystem::exists(file_path_)) {
+FileManager::FileManager(const std::string& file_path) : file_path_(file_path) {
+    std::filesystem::path path(file_path_);
+
+    if (!std::filesystem::exists(path)) {
+        if (path.has_parent_path()) {
+            std::filesystem::create_directories(path.parent_path());
+        }
+
         std::ofstream create(file_path_, std::ios::binary);
         if (!create) {
             throw bookstore::BookStoreError("File doesn't exist and creation failed");
         }
     }
+
     file_stream_.open(file_path_, std::ios::in | std::ios::out | std::ios::binary);
+
+    if (!file_stream_) {
+        throw bookstore::BookStoreError("Failed to open file");
+    }
 }
 
 std::streamoff FileManager::size() {

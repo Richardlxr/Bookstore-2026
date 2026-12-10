@@ -12,7 +12,7 @@ private:
     std::string file_path_;
 
 public:
-    explicit FileManager(std::string file_path);
+    explicit FileManager(const std::string& file_path);
 
     FileManager(const FileManager& other) = delete;
 
