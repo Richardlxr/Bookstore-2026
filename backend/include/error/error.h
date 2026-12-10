@@ -1,30 +1,30 @@
 #pragma once
 
-#pragma once
-
 #include <stdexcept>
 #include <string>
 
 namespace bookstore {
 /**
- * @brief 书店管理系统内部的错误类型，基于 std::runtime_error，携带一条错误描述。
+ * @brief Internal bookstore exception carrying an error description message
  */
 class BookStoreError : public std::runtime_error {
 public:
     /**
-     * @brief 用一条错误描述构造。
-     * @param message 错误描述
+     * @brief Construct a BookStoreError with an error description
+     *
+     * @param message Error description
      */
-    explicit BookStoreError(const std::string&& message);
+    explicit BookStoreError(const std::string& message);
 
     /**
-     * @brief 获取构造时保存的错误描述。
-     * @return 错误描述的常量引用
+     * @brief Get the stored error description
+     *
+     * @return Constant reference to the error message
      */
     const std::string& message() const noexcept;
 
 private:
-    std::string message_; ///< 错误描述
+    std::string message_; ///< Error description
 };
 
 } // namespace bookstore
