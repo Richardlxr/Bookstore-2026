@@ -25,8 +25,8 @@ template <class KEY, class VALUE> struct Data {
     VALUE value;
 
 private:
-    static int compare_key(const KEY& a, const KEY& b) {
-        if constexpr (std::is_array_v<KEY> && std::is_same_v<std::remove_extent_t<KEY>, char>) {
+    template <class T> static int compare(const T& a, const T& b) {
+        if constexpr (std::is_array_v<T> && std::is_same_v<std::remove_extent_t<T>, char>) {
             return std::strcmp(a, b);
         } else {
             if (a < b)
@@ -38,6 +38,10 @@ private:
     }
 
 public:
+    static int compare_key(const KEY& a, const KEY& b) { return compare(a, b); }
+
+    static int compare_value(const VALUE& a, const VALUE& b) { return compare(a, b); }
+
     friend inline bool operator<(const Data& data1, const Data& data2) {
         int cmp = compare_key(data1.key, data2.key);
 
@@ -45,11 +49,12 @@ public:
             return cmp < 0;
         }
 
-        return data1.value < data2.value;
+        return compare_value(data1.value, data2.value) < 0;
     }
 
     friend inline bool operator==(const Data& data1, const Data& data2) {
-        return compare_key(data1.key, data2.key) == 0 && data1.value == data2.value;
+        return compare_key(data1.key, data2.key) == 0 &&
+               compare_value(data1.value, data2.value) == 0;
     }
 
     friend inline bool operator>(const Data& data1, const Data& data2) { return data2 < data1; }

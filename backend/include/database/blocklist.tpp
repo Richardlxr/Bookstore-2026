@@ -5,6 +5,7 @@
 #include <cassert>
 #include <cstddef>
 #include <ios>
+#include <vector>
 
 namespace database {
 
@@ -19,7 +20,11 @@ BlockList<KEY, VALUE, Capacity>::BlockList(const std::string& metadata_path,
 }
 
 template <class KEY, class VALUE, std::size_t Capacity>
-BlockList<KEY, VALUE, Capacity>::~BlockList() {}
+BlockList<KEY, VALUE, Capacity>::~BlockList() {
+    if (dirty_metadata_) {
+        flush();
+    }
+}
 
 // ==================== Metadata ====================
 
@@ -67,7 +72,7 @@ void BlockList<KEY, VALUE, Capacity>::Merge(std::size_t left, std::size_t right)
 
     std::streamoff offset_left = left_.offset + data_size * left_.size;
     std::streamoff offset_right = right_.offset;
-    for (int i = 0; i < right_.size; ++i) {
+    for (std::size_t i = 0; i < right_.size; ++i) {
         Data<KEY, VALUE> add = data_manager_.read<Data<KEY, VALUE>>(offset_right);
         data_manager_.write(offset_left, add);
         offset_left += data_size;
@@ -138,6 +143,7 @@ void BlockList<KEY, VALUE, Capacity>::Insert(const Data<KEY, VALUE>& val) {
         data[0] = val;
         first_metadata.offset = data_manager_.append(data);
         metadata_.push_back(first_metadata);
+        dirty_metadata_ = true;
         ++block_count_;
         return;
     }
@@ -277,15 +283,64 @@ bool BlockList<KEY, VALUE, Capacity>::Exist(const Data<KEY, VALUE>& val) {
 
 template <class KEY, class VALUE, std::size_t Capacity>
 std::vector<VALUE> BlockList<KEY, VALUE, Capacity>::Find(const KEY& key) {
-    // TODO: return
+    std::vector<VALUE> ret{};
+
+    if (block_count_ == 0) {
+        return ret;
+    }
+
+    // 二分查找第一个 max_data.key >= key 的块
+    std::size_t left = 0;
+    std::size_t right = block_count_;
+
+    while (left < right) {
+        std::size_t mid = left + (right - left) / 2;
+        const MetaData& it = metadata_[mid];
+
+        if (Data<KEY, VALUE>::compare_key(it.max_data.key, key) < 0) {
+            left = mid + 1;
+        } else {
+            right = mid;
+        }
+    }
+
+    std::size_t target = left;
+
+    // 所有块的 max_data.key 都小于 key
+    if (target == block_count_) {
+        return ret;
+    }
+
+    // 从第一个可能包含 key 的块开始向后遍历
+    for (std::size_t i = target; i < block_count_; ++i) {
+        const MetaData& target_metadata = metadata_[i];
+        Block data = data_manager_.read<Block>(target_metadata.offset);
+
+        for (std::size_t j = 0; j < target_metadata.size; ++j) {
+            int cmp = Data<KEY, VALUE>::compare_key(data[j].key, key);
+
+            if (cmp < 0) {
+                continue;
+            }
+
+            if (cmp == 0) {
+                ret.push_back(data[j].value);
+            } else {
+                return ret;
+            }
+        }
+    }
+
+    return ret;
 }
 
 template <class KEY, class VALUE, std::size_t Capacity>
 void BlockList<KEY, VALUE, Capacity>::Modify(const Data<KEY, VALUE>& old_val,
                                              const Data<KEY, VALUE>& new_val) {
-    if (Find(old_val)) {
-        this->Erase(old_val);
-        this->Insert(new_val);
+
+    if (Exist(old_val)) {
+        Erase(old_val);
+        Insert(new_val);
     }
 }
 
