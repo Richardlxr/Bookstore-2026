@@ -37,6 +37,11 @@ private:
         }
     }
 
+    static constexpr bool is_char_array =
+        std::is_array_v<KEY> && std::is_same_v<std::remove_extent_t<KEY>, char>;
+
+    using KeyParam = std::conditional_t<is_char_array, const char*, const KEY&>;
+
 public:
     static int compare_key(const KEY& a, const KEY& b) { return compare(a, b); }
 
@@ -60,6 +65,17 @@ public:
     friend inline bool operator>(const Data& data1, const Data& data2) { return data2 < data1; }
 
     Data() : key{}, value{} {}
+
+    Data(KeyParam k, const VALUE& v) : key{}, value(v) {
+        if constexpr (is_char_array) {
+            if (std::strlen(k) >= std::extent_v<KEY>) {
+                throw std::length_error("Key is too long");
+            }
+            std::strcpy(key, k);
+        } else {
+            key = k;
+        }
+    }
 };
 
 /**
