@@ -4,13 +4,13 @@
 
 namespace database {
 
-template <class T> constexpr void FileManager::checkType() {
+template <class T> constexpr void FileManager::check_type() {
     static_assert(std::is_trivially_copyable_v<T>,
                   "The objects's value must be expressed by bytes in memory");
 }
 
 template <class T> T FileManager::read(std::streamoff offset) {
-    checkType<T>();
+    check_type<T>();
 
     if (offset < 0) {
         throw bookstore::BookStoreError("offset < 0");
@@ -31,7 +31,7 @@ template <class T> T FileManager::read(std::streamoff offset) {
 }
 
 template <class T> void FileManager::write(std::streamoff offset, const T& data) {
-    checkType<T>();
+    check_type<T>();
     if (offset < 0) {
         throw bookstore::BookStoreError("offset < 0");
     }
@@ -54,7 +54,7 @@ template <class T> void FileManager::write(std::streamoff offset, const T& data)
 }
 
 template <class T> std::streamoff FileManager::append(const T& data) {
-    checkType<T>();
+    check_type<T>();
 
     file_stream_.seekp(0, std::ios::end);
 

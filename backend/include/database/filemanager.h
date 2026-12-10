@@ -6,52 +6,71 @@
 #include <type_traits>
 
 namespace database {
+
+/**
+ * @brief RAII binary file I/O wrapper for fixed-layout trivially copyable records
+ */
 class FileManager {
 private:
     std::fstream file_stream_;
     std::string file_path_;
 
 public:
+    /**
+     * @brief Open an existing binary file or create it (along with parent directories)
+     *
+     * @param file_path Path to the backing file
+     * @throws bookstore::BookStoreError if file creation or opening fails
+     */
     explicit FileManager(const std::string& file_path);
 
     FileManager(const FileManager& other) = delete;
 
     /**
-     * @brief 计算文件大小
+     * @brief Query the current file size in bytes
+     *
+     * @return File size as std::streamoff
      */
     std::streamoff size();
 
     /**
-     * @brief 检查T是否是能存到数据库里面的类型
+     * @brief Compile-time check that T is safe for raw binary serialization
      *
-     * @note  在编译器检查,用std::is_trivially_copyable_v<T>
+     * @tparam T Record type (must satisfy std::is_trivially_copyable_v<T>)
      */
-    template <class T> constexpr void checkType();
+    template <class T> constexpr void check_type();
 
     /**
-     * @brief 读取数据库offset开始的文件
+     * @brief Read a record of type T starting at the given byte offset
      *
-     * @param offset 偏移值
+     * @tparam T Trivially copyable record type
+     * @param offset Byte offset from the beginning of the file
+     * @return Deserialized record of type T
      */
     template <class T> T read(std::streamoff offset);
 
     /**
-     * @brief 写入数据库offset开始的文件,只允许覆盖写入并且不允许扩大数据库长度
+     * @brief Overwrite an existing record of type T at the given byte offset
      *
-     * @param offset 偏移值
+     * @note Only allows overwriting within the current file size; does not extend the file.
+     *
+     * @tparam T Trivially copyable record type
+     * @param offset Byte offset from the beginning of the file
+     * @param data Record value to write
      */
     template <class T> void write(std::streamoff offset, const T& data);
 
     /**
-     * @brief 只允许从尾部追加
+     * @brief Append a record of type T to the end of the file
      *
-     * @param offset 偏移值
-     * @return 新对象的起始偏移量
+     * @tparam T Trivially copyable record type
+     * @param data Record value to append
+     * @return Starting byte offset of the newly appended record
      */
     template <class T> std::streamoff append(const T& data);
 
     /**
-     * @brief 将输出缓冲区同步到底层文件系统
+     * @brief Flush buffered output to the underlying filesystem
      */
     void flush();
 };

@@ -19,55 +19,55 @@ namespace database {
  */
 class BlockListTestPeer {
 public:
-    template <class KEY, class VALUE, std::size_t Capacity>
-    static std::size_t block_count(const BlockList<KEY, VALUE, Capacity>& list) {
+    template <class KEY, class VALUE, std::size_t CAPACITY>
+    static std::size_t block_count(const BlockList<KEY, VALUE, CAPACITY>& list) {
         return list.block_count_;
     }
 
-    template <class KEY, class VALUE, std::size_t Capacity>
-    static std::size_t metadata_count(const BlockList<KEY, VALUE, Capacity>& list) {
+    template <class KEY, class VALUE, std::size_t CAPACITY>
+    static std::size_t metadata_count(const BlockList<KEY, VALUE, CAPACITY>& list) {
         return list.metadata_.size();
     }
 
-    template <class KEY, class VALUE, std::size_t Capacity>
-    static std::size_t metadata_entry_size(const BlockList<KEY, VALUE, Capacity>& list) {
-        return list.metadata_size_;
+    template <class KEY, class VALUE, std::size_t CAPACITY>
+    static std::size_t metadata_entry_size(const BlockList<KEY, VALUE, CAPACITY>& list) {
+        return list.METADATA_SIZE;
     }
 
-    template <class KEY, class VALUE, std::size_t Capacity>
-    static const auto& metadata(const BlockList<KEY, VALUE, Capacity>& list) {
+    template <class KEY, class VALUE, std::size_t CAPACITY>
+    static const auto& metadata(const BlockList<KEY, VALUE, CAPACITY>& list) {
         return list.metadata_;
     }
 
-    template <class KEY, class VALUE, std::size_t Capacity>
-    static std::streamoff block_offset(const BlockList<KEY, VALUE, Capacity>& list,
+    template <class KEY, class VALUE, std::size_t CAPACITY>
+    static std::streamoff block_offset(const BlockList<KEY, VALUE, CAPACITY>& list,
                                        std::size_t index) {
         return list.metadata_.at(index).offset;
     }
 
-    template <class KEY, class VALUE, std::size_t Capacity>
-    static std::size_t block_size(const BlockList<KEY, VALUE, Capacity>& list, std::size_t index) {
+    template <class KEY, class VALUE, std::size_t CAPACITY>
+    static std::size_t block_size(const BlockList<KEY, VALUE, CAPACITY>& list, std::size_t index) {
         return list.metadata_.at(index).size;
     }
 
-    template <class KEY, class VALUE, std::size_t Capacity>
-    static const Data<KEY, VALUE>& block_max_data(const BlockList<KEY, VALUE, Capacity>& list,
+    template <class KEY, class VALUE, std::size_t CAPACITY>
+    static const Data<KEY, VALUE>& block_max_data(const BlockList<KEY, VALUE, CAPACITY>& list,
                                                   std::size_t index) {
         return list.metadata_.at(index).max_data;
     }
 
-    template <class KEY, class VALUE, std::size_t Capacity>
-    static bool dirty_metadata(const BlockList<KEY, VALUE, Capacity>& list) {
+    template <class KEY, class VALUE, std::size_t CAPACITY>
+    static bool dirty_metadata(const BlockList<KEY, VALUE, CAPACITY>& list) {
         return list.dirty_metadata_;
     }
 
-    template <class KEY, class VALUE, std::size_t Capacity>
-    static const std::string& metadata_path(const BlockList<KEY, VALUE, Capacity>& list) {
+    template <class KEY, class VALUE, std::size_t CAPACITY>
+    static const std::string& metadata_path(const BlockList<KEY, VALUE, CAPACITY>& list) {
         return list.metadata_path_;
     }
 
-    template <class KEY, class VALUE, std::size_t Capacity>
-    static const std::string& data_path(const BlockList<KEY, VALUE, Capacity>& list) {
+    template <class KEY, class VALUE, std::size_t CAPACITY>
+    static const std::string& data_path(const BlockList<KEY, VALUE, CAPACITY>& list) {
         return list.data_path_;
     }
 };
@@ -221,8 +221,8 @@ TEST_F(BlockListTest, InsertAndExist) {
     test_metadata.max_data = (test_data_2 > test_data_1) ? test_data_2 : test_data_1;
 
     //  插入
-    test_blocklist.Insert(test_data_2);
-    test_blocklist.Insert(test_data_1);
+    test_blocklist.insert(test_data_2);
+    test_blocklist.insert(test_data_1);
 
     test_blocklist.flush();
 
@@ -254,8 +254,8 @@ TEST_F(BlockListTest, InsertAndExist) {
               database::BlockListTestPeer::block_max_data(test_blocklist, 0).value);
 
     // 检查Exist
-    ASSERT_TRUE(test_blocklist.Exist(test_data_2));
-    ASSERT_TRUE(test_blocklist.Exist(test_data_1));
+    ASSERT_TRUE(test_blocklist.exist(test_data_2));
+    ASSERT_TRUE(test_blocklist.exist(test_data_1));
 }
 
 TEST_F(BlockListTest, FindMultiValue) {
@@ -281,22 +281,22 @@ TEST_F(BlockListTest, FindMultiValue) {
     test_data_4.value = 4;
 
     // 检查空 BlockList
-    EXPECT_TRUE(test_blocklist.Find(test_data_2.key).empty());
+    EXPECT_TRUE(test_blocklist.find(test_data_2.key).empty());
 
     // 插入三个元素，检查单个 block 内的多值查询
-    test_blocklist.Insert(test_data_3);
-    test_blocklist.Insert(test_data_2);
-    test_blocklist.Insert(test_data_1);
+    test_blocklist.insert(test_data_3);
+    test_blocklist.insert(test_data_2);
+    test_blocklist.insert(test_data_1);
 
     ASSERT_EQ(1, database::BlockListTestPeer::block_count(test_blocklist));
 
-    auto result = test_blocklist.Find(test_data_2.key);
+    auto result = test_blocklist.find(test_data_2.key);
     ASSERT_EQ(2, result.size());
     EXPECT_EQ(2, result[0]);
     EXPECT_EQ(3, result[1]);
 
     // 插入第四个元素，使相同 key 的元素分布在两个 block 中
-    test_blocklist.Insert(test_data_4);
+    test_blocklist.insert(test_data_4);
 
     ASSERT_EQ(2, database::BlockListTestPeer::block_count(test_blocklist));
     ASSERT_EQ(2, database::BlockListTestPeer::metadata_count(test_blocklist));
@@ -310,17 +310,17 @@ TEST_F(BlockListTest, FindMultiValue) {
     EXPECT_EQ(4, database::BlockListTestPeer::block_max_data(test_blocklist, 1).value);
 
     // 检查跨 block 的多值查询
-    result = test_blocklist.Find(test_data_2.key);
+    result = test_blocklist.find(test_data_2.key);
     ASSERT_EQ(2, result.size());
     EXPECT_EQ(2, result[0]);
     EXPECT_EQ(3, result[1]);
 
     // 检查首尾元素
-    result = test_blocklist.Find(test_data_1.key);
+    result = test_blocklist.find(test_data_1.key);
     ASSERT_EQ(1, result.size());
     EXPECT_EQ(1, result[0]);
 
-    result = test_blocklist.Find(test_data_4.key);
+    result = test_blocklist.find(test_data_4.key);
     ASSERT_EQ(1, result.size());
     EXPECT_EQ(4, result[0]);
 
@@ -329,9 +329,9 @@ TEST_F(BlockListTest, FindMultiValue) {
     char missing_key_2[61] = "c";
     char missing_key_3[61] = "z";
 
-    EXPECT_TRUE(test_blocklist.Find(missing_key_1).empty());
-    EXPECT_TRUE(test_blocklist.Find(missing_key_2).empty());
-    EXPECT_TRUE(test_blocklist.Find(missing_key_3).empty());
+    EXPECT_TRUE(test_blocklist.find(missing_key_1).empty());
+    EXPECT_TRUE(test_blocklist.find(missing_key_2).empty());
+    EXPECT_TRUE(test_blocklist.find(missing_key_3).empty());
 }
 
 TEST_F(BlockListTest, Split) {
@@ -369,10 +369,10 @@ TEST_F(BlockListTest, Split) {
     test_metadata2.max_data = (test_data_4 > test_data_3) ? test_data_4 : test_data_3;
 
     // 插入
-    test_blocklist.Insert(test_data_4);
-    test_blocklist.Insert(test_data_3);
-    test_blocklist.Insert(test_data_2);
-    test_blocklist.Insert(test_data_1);
+    test_blocklist.insert(test_data_4);
+    test_blocklist.insert(test_data_3);
+    test_blocklist.insert(test_data_2);
+    test_blocklist.insert(test_data_1);
 
     // 检查具体数据
     ASSERT_EQ(2, database::BlockListTestPeer::metadata_count(test_blocklist));
@@ -442,11 +442,11 @@ TEST_F(BlockListTest, EraseAndMerge) {
     test_metadata2.max_data = (test_data_4 > test_data_3) ? test_data_4 : test_data_3;
 
     // 插入
-    test_blocklist.Insert(test_data_4);
-    test_blocklist.Insert(test_data_3);
-    test_blocklist.Insert(test_data_2);
-    test_blocklist.Insert(test_data_1);
-    test_blocklist.Erase(test_data_2);
+    test_blocklist.insert(test_data_4);
+    test_blocklist.insert(test_data_3);
+    test_blocklist.insert(test_data_2);
+    test_blocklist.insert(test_data_1);
+    test_blocklist.erase(test_data_2);
 
     // 检查具体数据
     ASSERT_EQ(1, database::BlockListTestPeer::metadata_count(test_blocklist));
@@ -520,32 +520,32 @@ TEST_F(BlockListTest, Modify) {
     new_test_data_3.value = 5;
 
     // 插入
-    test_blocklist.Insert(test_data_3);
-    test_blocklist.Insert(test_data_2);
-    test_blocklist.Insert(test_data_1);
+    test_blocklist.insert(test_data_3);
+    test_blocklist.insert(test_data_2);
+    test_blocklist.insert(test_data_1);
 
     // 只修改 value
-    test_blocklist.Modify(test_data_2, new_test_data_1);
+    test_blocklist.modify(test_data_2, new_test_data_1);
 
-    EXPECT_FALSE(test_blocklist.Exist(test_data_2));
-    EXPECT_TRUE(test_blocklist.Exist(new_test_data_1));
+    EXPECT_FALSE(test_blocklist.exist(test_data_2));
+    EXPECT_TRUE(test_blocklist.exist(new_test_data_1));
 
-    auto result = test_blocklist.Find(test_data_2.key);
+    auto result = test_blocklist.find(test_data_2.key);
     ASSERT_EQ(1, result.size());
     EXPECT_EQ(4, result[0]);
 
     // 同时修改 key 和 value，将原本最大的元素移动到最前面
-    test_blocklist.Modify(test_data_3, new_test_data_2);
+    test_blocklist.modify(test_data_3, new_test_data_2);
 
-    EXPECT_FALSE(test_blocklist.Exist(test_data_3));
-    EXPECT_TRUE(test_blocklist.Exist(new_test_data_2));
-    EXPECT_TRUE(test_blocklist.Exist(test_data_1));
+    EXPECT_FALSE(test_blocklist.exist(test_data_3));
+    EXPECT_TRUE(test_blocklist.exist(new_test_data_2));
+    EXPECT_TRUE(test_blocklist.exist(test_data_1));
 
     // 修改不存在的元素，不应该插入新的数据
-    test_blocklist.Modify(test_data_3, new_test_data_3);
+    test_blocklist.modify(test_data_3, new_test_data_3);
 
-    EXPECT_FALSE(test_blocklist.Exist(test_data_3));
-    EXPECT_FALSE(test_blocklist.Exist(new_test_data_3));
+    EXPECT_FALSE(test_blocklist.exist(test_data_3));
+    EXPECT_FALSE(test_blocklist.exist(new_test_data_3));
 
     // 检查 metadata
     ASSERT_EQ(1, database::BlockListTestPeer::block_count(test_blocklist));
@@ -607,10 +607,10 @@ TEST_F(BlockListTest, Persistence) {
         ASSERT_EQ(0, database::BlockListTestPeer::block_count(test_blocklist));
         ASSERT_EQ(0, database::BlockListTestPeer::metadata_count(test_blocklist));
 
-        test_blocklist.Insert(test_data_4);
-        test_blocklist.Insert(test_data_3);
-        test_blocklist.Insert(test_data_2);
-        test_blocklist.Insert(test_data_1);
+        test_blocklist.insert(test_data_4);
+        test_blocklist.insert(test_data_3);
+        test_blocklist.insert(test_data_2);
+        test_blocklist.insert(test_data_1);
 
         ASSERT_EQ(2, database::BlockListTestPeer::block_count(test_blocklist));
 
@@ -638,18 +638,18 @@ TEST_F(BlockListTest, Persistence) {
         EXPECT_STREQ(test_data_4.key, metadata_vector[1].max_data.key);
         EXPECT_EQ(test_data_4.value, metadata_vector[1].max_data.value);
 
-        EXPECT_TRUE(test_blocklist.Exist(test_data_1));
-        EXPECT_TRUE(test_blocklist.Exist(test_data_2));
-        EXPECT_TRUE(test_blocklist.Exist(test_data_3));
-        EXPECT_TRUE(test_blocklist.Exist(test_data_4));
+        EXPECT_TRUE(test_blocklist.exist(test_data_1));
+        EXPECT_TRUE(test_blocklist.exist(test_data_2));
+        EXPECT_TRUE(test_blocklist.exist(test_data_3));
+        EXPECT_TRUE(test_blocklist.exist(test_data_4));
 
-        auto result = test_blocklist.Find(test_data_2.key);
+        auto result = test_blocklist.find(test_data_2.key);
         ASSERT_EQ(2, result.size());
         EXPECT_EQ(2, result[0]);
         EXPECT_EQ(3, result[1]);
 
         // 删除一个元素并触发 Merge
-        test_blocklist.Erase(test_data_2);
+        test_blocklist.erase(test_data_2);
 
         ASSERT_EQ(1, database::BlockListTestPeer::block_count(test_blocklist));
         test_blocklist.flush();
@@ -670,12 +670,12 @@ TEST_F(BlockListTest, Persistence) {
         EXPECT_STREQ(test_data_4.key, metadata_vector[0].max_data.key);
         EXPECT_EQ(test_data_4.value, metadata_vector[0].max_data.value);
 
-        EXPECT_TRUE(test_blocklist.Exist(test_data_1));
-        EXPECT_FALSE(test_blocklist.Exist(test_data_2));
-        EXPECT_TRUE(test_blocklist.Exist(test_data_3));
-        EXPECT_TRUE(test_blocklist.Exist(test_data_4));
+        EXPECT_TRUE(test_blocklist.exist(test_data_1));
+        EXPECT_FALSE(test_blocklist.exist(test_data_2));
+        EXPECT_TRUE(test_blocklist.exist(test_data_3));
+        EXPECT_TRUE(test_blocklist.exist(test_data_4));
 
-        auto result = test_blocklist.Find(test_data_2.key);
+        auto result = test_blocklist.find(test_data_2.key);
         ASSERT_EQ(1, result.size());
         EXPECT_EQ(3, result[0]);
     }

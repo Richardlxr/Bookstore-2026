@@ -37,14 +37,28 @@ private:
         }
     }
 
-    static constexpr bool is_char_array =
+    static constexpr bool IS_CHAR_ARRAY =
         std::is_array_v<KEY> && std::is_same_v<std::remove_extent_t<KEY>, char>;
 
-    using KeyParam = std::conditional_t<is_char_array, const char*, const KEY&>;
+    using KeyParam = std::conditional_t<IS_CHAR_ARRAY, const char*, const KEY&>;
 
 public:
+    /**
+     * @brief Compare two keys using three-way ordering
+     *
+     * @param a First key
+     * @param b Second key
+     * @return Negative if a < b, 0 if a == b, positive if a > b
+     */
     static int compare_key(const KEY& a, const KEY& b) { return compare(a, b); }
 
+    /**
+     * @brief Compare two values using three-way ordering
+     *
+     * @param a First value
+     * @param b Second value
+     * @return Negative if a < b, 0 if a == b, positive if a > b
+     */
     static int compare_value(const VALUE& a, const VALUE& b) { return compare(a, b); }
 
     friend inline bool operator<(const Data& data1, const Data& data2) {
@@ -64,10 +78,20 @@ public:
 
     friend inline bool operator>(const Data& data1, const Data& data2) { return data2 < data1; }
 
+    /**
+     * @brief Default-construct a zero-initialized entry
+     */
     Data() : key{}, value{} {}
 
+    /**
+     * @brief Construct an entry from a key and value
+     *
+     * @param k Key value (or null-terminated C-string when KEY is a char array)
+     * @param v Associated value
+     * @throws std::length_error if KEY is a char array and std::strlen(k) >= extent
+     */
     Data(KeyParam k, const VALUE& v) : key{}, value(v) {
-        if constexpr (is_char_array) {
+        if constexpr (IS_CHAR_ARRAY) {
             if (std::strlen(k) >= std::extent_v<KEY>) {
                 throw std::length_error("Key is too long");
             }
@@ -89,15 +113,15 @@ public:
  *
  * @tparam KEY Key type
  * @tparam VALUE Value type
- * @tparam Capacity Maximum number of entries per block (must be >= 4)
+ * @tparam CAPACITY Maximum number of entries per block (must be >= 4)
  */
-template <class KEY, class VALUE, std::size_t Capacity = 128> class BlockList {
-    static_assert(Capacity >= 4, "Capacity is too small");
+template <class KEY, class VALUE, std::size_t CAPACITY = 128> class BlockList {
+    static_assert(CAPACITY >= 4, "CAPACITY is too small");
     static_assert(std::is_trivially_copyable_v<Data<KEY, VALUE>>);
 
 private:
-    static constexpr std::size_t MERGE_THRESHOLD = Capacity / 4;
-    static constexpr std::size_t MERGE_LIMIT = Capacity * 3 / 4;
+    static constexpr std::size_t MERGE_THRESHOLD = CAPACITY / 4;
+    static constexpr std::size_t MERGE_LIMIT = CAPACITY * 3 / 4;
 
     /**
      * @brief In-memory directory entry describing a single block on disk
@@ -108,11 +132,11 @@ private:
         Data<KEY, VALUE> max_data;
     };
 
-    using Block = std::array<Data<KEY, VALUE>, Capacity>;
+    using Block = std::array<Data<KEY, VALUE>, CAPACITY>;
 
-    static constexpr std::size_t metadata_size_ = sizeof(MetaData);
-    static constexpr std::size_t block_size_ = sizeof(Block);
-    static constexpr std::size_t data_size = sizeof(Data<KEY, VALUE>);
+    static constexpr std::size_t METADATA_SIZE = sizeof(MetaData);
+    static constexpr std::size_t BLOCK_SIZE = sizeof(Block);
+    static constexpr std::size_t DATA_SIZE = sizeof(Data<KEY, VALUE>);
 
     std::vector<MetaData> metadata_;
     std::size_t block_count_;
@@ -169,29 +193,29 @@ private:
      */
     inline std::size_t
     find_insert_pos_in_block(const Block& data, std::size_t size, const Data<KEY, VALUE>& val) {
-        assert(size > 0 && size <= Capacity);
+        assert(size > 0 && size <= CAPACITY);
 
-        std::size_t left_ = 0;
-        std::size_t right_ = size - 1;
+        std::size_t left = 0;
+        std::size_t right = size - 1;
 
-        while (left_ < right_) {
-            std::size_t mid_ = left_ + (right_ - left_) / 2;
-            const Data<KEY, VALUE>& mid_data = data[mid_];
+        while (left < right) {
+            std::size_t mid = left + (right - left) / 2;
+            const Data<KEY, VALUE>& mid_data = data[mid];
 
             if (mid_data < val) {
-                left_ = mid_ + 1;
+                left = mid + 1;
             } else if (mid_data == val) {
                 throw bookstore::BookStoreError("Same data already exists.");
             } else {
-                right_ = mid_;
+                right = mid;
             }
         }
 
-        if (data[left_] == val) {
+        if (data[left] == val) {
             throw bookstore::BookStoreError("Same data already exists.");
         }
 
-        return data[left_] < val ? left_ + 1 : left_;
+        return data[left] < val ? left + 1 : left;
     }
 
 public:
@@ -217,28 +241,28 @@ public:
      * @param left Index of the left block in metadata_
      * @param right Index of the right block in metadata_
      */
-    void Merge(std::size_t left, std::size_t right);
+    void merge(std::size_t left, std::size_t right);
 
     /**
      * @brief Split an oversized block into two blocks
      *
      * @param target Index of the target block in metadata_
      */
-    void Split(std::size_t target);
+    void split(std::size_t target);
 
     /**
      * @brief Insert a key-value entry into the block list
      *
      * @param val Entry to insert
      */
-    void Insert(const Data<KEY, VALUE>& val);
+    void insert(const Data<KEY, VALUE>& val);
 
     /**
      * @brief Remove a key-value entry from the block list
      *
      * @param val Entry to remove
      */
-    void Erase(const Data<KEY, VALUE>& val);
+    void erase(const Data<KEY, VALUE>& val);
 
     /**
      * @brief Check whether a key-value entry exists in the block list
@@ -246,7 +270,7 @@ public:
      * @param val Entry to look up
      * @return true if the entry exists, false otherwise
      */
-    bool Exist(const Data<KEY, VALUE>& val);
+    bool exist(const Data<KEY, VALUE>& val);
 
     /**
      * @brief Find all values associated with the given key
@@ -254,7 +278,7 @@ public:
      * @param key Key to query
      * @return All matching values ordered by value
      */
-    std::vector<VALUE> Find(const KEY& key);
+    std::vector<VALUE> find(const KEY& key);
 
     /**
      * @brief Insert if exists,else modify
@@ -262,7 +286,7 @@ public:
      * @param old_val Value to find
      * @param new_val Value to insert or modify
      */
-    void Modify(const Data<KEY, VALUE>& old_val, const Data<KEY, VALUE>& new_val);
+    void modify(const Data<KEY, VALUE>& old_val, const Data<KEY, VALUE>& new_val);
 
     /**
      * @brief Destroy the BlockList and persist pending metadata changes

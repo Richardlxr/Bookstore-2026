@@ -13,12 +13,12 @@ DataBase<KEY, VALUE, CAPACITY>::DataBase(const std::string& logic_data_path)
 
 template <class KEY, class VALUE, std::size_t CAPACITY>
 void DataBase<KEY, VALUE, CAPACITY>::insert(const Data<KEY, VALUE>& val) {
-    blocklist_.Insert(val);
+    blocklist_.insert(val);
 }
 
 template <class KEY, class VALUE, std::size_t CAPACITY>
 void DataBase<KEY, VALUE, CAPACITY>::erase(const Data<KEY, VALUE>& val) {
-    blocklist_.Erase(val);
+    blocklist_.erase(val);
 }
 
 template <class KEY, class VALUE, std::size_t CAPACITY>
@@ -35,15 +35,15 @@ std::vector<VALUE> DataBase<KEY, VALUE, CAPACITY>::find(FindKey key) {
         KEY param{};
         std::strcpy(param, key);
 
-        return blocklist_.Find(param);
+        return blocklist_.find(param);
     } else {
-        return blocklist_.Find(key);
+        return blocklist_.find(key);
     }
 }
 
 template <class KEY, class VALUE, std::size_t CAPACITY>
 void DataBase<KEY, VALUE, CAPACITY>::modify(const Data<KEY, VALUE>& old_val,
                                             const Data<KEY, VALUE>& new_val) {
-    blocklist_.Modify(old_val, new_val);
+    blocklist_.modify(old_val, new_val);
 }
 } // namespace database
