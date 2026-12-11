@@ -68,6 +68,10 @@ coverage/
 
 # ==================== Bookstore / OJ ===========
 code
+data/
+*.metadata
+*.data
+*.records
 testcases/
 test_data/
 test_output/

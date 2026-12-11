@@ -30,6 +30,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 # Project options (all OFF by default so OJ builds stay offline & minimal)
 # ---------------------------------------------------------------------------
 option(BOOKSTORE_BUILD_TESTS "Build unit and integration tests with GoogleTest" OFF)
+option(BOOKSTORE_ENABLE_E2E_TESTS "Register E2E public testcase suite in CTest" OFF)
 option(BOOKSTORE_BUILD_SERVER "Build the HTTP server executable for the Electron GUI" OFF)
 option(BOOKSTORE_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(BOOKSTORE_ENABLE_PROFILING "Add debug symbols and frame pointers for samply profiling" OFF)

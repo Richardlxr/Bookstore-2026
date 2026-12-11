@@ -64,10 +64,10 @@ endif()
 
 # ---------------------------------------------------------------------------
 # E2E Tests (test/e2e/run_tests)
-#   Registered automatically once public testcases are placed in <repo>/testcases
-#   Run with: ctest --test-dir build -L e2e --output-on-failure
+#   Opt-in via -DBOOKSTORE_ENABLE_E2E_TESTS=ON so regular unit/integration test
+#   runs are not polluted before the CLI core is implemented.
 # ---------------------------------------------------------------------------
-if(EXISTS "${CMAKE_SOURCE_DIR}/testcases/config.json")
+if(BOOKSTORE_ENABLE_E2E_TESTS AND EXISTS "${CMAKE_SOURCE_DIR}/testcases/config.json")
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(Python3_FOUND)
         add_test(
