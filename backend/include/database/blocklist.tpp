@@ -5,6 +5,7 @@
 #include <cassert>
 #include <cstddef>
 #include <ios>
+#include <memory>
 #include <vector>
 
 namespace database {
@@ -57,6 +58,16 @@ void BlockList<KEY, VALUE, CAPACITY>::flush() {
 }
 
 // ==================== Block Management ====================
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
+std::size_t BlockList<KEY, VALUE, CAPACITY>::size() {
+    std::size_t ret = 0;
+    for (std::size_t i = 0; i < block_count_; ++i) {
+        const MetaData& it = metadata_[i];
+        ret += it.size;
+    }
+    return ret;
+}
 
 template <class KEY, class VALUE, std::size_t CAPACITY>
 void BlockList<KEY, VALUE, CAPACITY>::merge(std::size_t left, std::size_t right) {
@@ -342,6 +353,103 @@ void BlockList<KEY, VALUE, CAPACITY>::modify(const Data<KEY, VALUE>& old_val,
         erase(old_val);
         insert(new_val);
     }
+}
+
+// ==================== Iterator ====================
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
+BlockList<KEY, VALUE, CAPACITY>::Iterator::Iterator(BlockList* owner,
+                                                    std::size_t block_index,
+                                                    std::size_t data_index)
+    : owner_(owner), block_index_(block_index), data_index_(data_index) {
+    if (owner_ != nullptr && block_index_ < owner_->block_count_) {
+        load_block(block_index_);
+    }
+}
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
+void BlockList<KEY, VALUE, CAPACITY>::Iterator::load_block(std::size_t block_index) {
+    const MetaData& target = owner_->metadata_[block_index];
+
+    buffer_ = owner_->data_manager_.template read<Block>(target.offset);
+}
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
+void BlockList<KEY, VALUE, CAPACITY>::Iterator::check_valid() const {
+    if (owner_ == nullptr || block_index_ >= owner_->block_count_ ||
+        data_index_ >= owner_->metadata_[block_index_].size) {
+        throw bookstore::BookStoreError("Invalid Iterator");
+    }
+}
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
+typename BlockList<KEY, VALUE, CAPACITY>::Iterator::reference
+BlockList<KEY, VALUE, CAPACITY>::Iterator::operator*() const {
+    check_valid();
+
+    return buffer_[data_index_];
+}
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
+typename BlockList<KEY, VALUE, CAPACITY>::Iterator::pointer
+BlockList<KEY, VALUE, CAPACITY>::Iterator::operator->() const {
+    return std::addressof(operator*());
+}
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
+typename BlockList<KEY, VALUE, CAPACITY>::Iterator&
+BlockList<KEY, VALUE, CAPACITY>::Iterator::operator++() {
+    check_valid();
+
+    const MetaData& meta = owner_->metadata_[block_index_];
+
+    if (data_index_ + 1 < meta.size) {
+        ++data_index_;
+    } else {
+        const std::size_t next_block_index = block_index_ + 1;
+
+        if (next_block_index < owner_->block_count_) {
+            load_block(next_block_index);
+        }
+
+        block_index_ = next_block_index;
+        data_index_ = 0;
+    }
+
+    return *this;
+}
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
+typename BlockList<KEY, VALUE, CAPACITY>::Iterator
+BlockList<KEY, VALUE, CAPACITY>::Iterator::operator++(int) {
+    Iterator ret = *this;
+
+    ++(*this);
+
+    return ret;
+}
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
+bool BlockList<KEY, VALUE, CAPACITY>::Iterator::operator==(const Iterator& other) const noexcept {
+    return owner_ == other.owner_ && block_index_ == other.block_index_ &&
+           data_index_ == other.data_index_;
+}
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
+bool BlockList<KEY, VALUE, CAPACITY>::Iterator::operator!=(const Iterator& other) const noexcept {
+    return !(*this == other);
+}
+
+// ==================== Iteration Interface ====================
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
+typename BlockList<KEY, VALUE, CAPACITY>::Iterator BlockList<KEY, VALUE, CAPACITY>::begin() {
+    return Iterator(this, 0, 0);
+}
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
+typename BlockList<KEY, VALUE, CAPACITY>::Iterator BlockList<KEY, VALUE, CAPACITY>::end() {
+    return Iterator(this, block_count_, 0);
 }
 
 } // namespace database

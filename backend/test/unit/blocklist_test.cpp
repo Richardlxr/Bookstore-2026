@@ -680,3 +680,188 @@ TEST_F(BlockListTest, Persistence) {
         EXPECT_EQ(3, result[0]);
     }
 }
+
+TEST_F(BlockListTest, SIZE) {
+    database::BlockList<char[61], int, 4> test_blocklist(metadata_path_, data_path_);
+
+    ASSERT_EQ(0, database::BlockListTestPeer::block_count(test_blocklist));
+    ASSERT_EQ(0, database::BlockListTestPeer::metadata_count(test_blocklist));
+
+    // 准备测试数据
+    TestMetaData<char[61], int> test_metadata1{};
+    TestMetaData<char[61], int> test_metadata2{};
+    Data<char[61], int> test_data_1{};
+    Data<char[61], int> test_data_2{};
+    Data<char[61], int> test_data_3{};
+    Data<char[61], int> test_data_4{};
+    Data<char[61], int> null_test_data{};
+
+    std::strcpy(test_data_1.key, "a");
+    std::strcpy(test_data_2.key, "b");
+    std::strcpy(test_data_3.key, "d");
+    std::strcpy(test_data_4.key, "d");
+
+    test_data_1.value = 1;
+    test_data_2.value = 2;
+    test_data_3.value = 3;
+    test_data_4.value = 4;
+
+    // 准备 metadata
+    test_metadata1.offset = 0;
+    test_metadata1.size = 2;
+    test_metadata1.max_data = (test_data_2 > test_data_1) ? test_data_2 : test_data_1;
+
+    test_metadata2.offset = 0 + sizeof(std::array<Data<char[61], int>, 4>);
+    test_metadata2.size = 2;
+    test_metadata2.max_data = (test_data_4 > test_data_3) ? test_data_4 : test_data_3;
+
+    // 插入,删除并且测试size数据
+    test_blocklist.insert(test_data_4);
+    ASSERT_EQ(1, test_blocklist.size());
+    test_blocklist.insert(test_data_3);
+    ASSERT_EQ(2, test_blocklist.size());
+    test_blocklist.insert(test_data_2);
+    ASSERT_EQ(3, test_blocklist.size());
+    test_blocklist.insert(test_data_1);
+    ASSERT_EQ(4, test_blocklist.size());
+
+    test_blocklist.erase(test_data_4);
+    ASSERT_EQ(3, test_blocklist.size());
+    test_blocklist.erase(test_data_3);
+    ASSERT_EQ(2, test_blocklist.size());
+    test_blocklist.erase(test_data_2);
+    ASSERT_EQ(1, test_blocklist.size());
+    test_blocklist.erase(test_data_1);
+    ASSERT_EQ(0, test_blocklist.size());
+}
+
+TEST_F(BlockListTest, Iterator) {
+    database::BlockList<char[61], int, 4> test_blocklist(metadata_path_, data_path_);
+
+    // 检查空 BlockList
+    EXPECT_TRUE(test_blocklist.begin() == test_blocklist.end());
+    EXPECT_FALSE(test_blocklist.begin() != test_blocklist.end());
+
+    // 准备测试数据
+    Data<char[61], int> test_data_1{};
+    Data<char[61], int> test_data_2{};
+    Data<char[61], int> test_data_3{};
+    Data<char[61], int> test_data_4{};
+
+    std::strcpy(test_data_1.key, "a");
+    std::strcpy(test_data_2.key, "b");
+    std::strcpy(test_data_3.key, "b");
+    std::strcpy(test_data_4.key, "d");
+
+    test_data_1.value = 1;
+    test_data_2.value = 2;
+    test_data_3.value = 3;
+    test_data_4.value = 4;
+
+    // 检查单元素遍历
+    test_blocklist.insert(test_data_4);
+
+    {
+        auto it = test_blocklist.begin();
+
+        ASSERT_NE(it, test_blocklist.end());
+
+        EXPECT_STREQ("d", it->key);
+        EXPECT_EQ(4, it->value);
+
+        ++it;
+        EXPECT_EQ(it, test_blocklist.end());
+    }
+
+    // 逆序插入剩余元素，触发 Split
+    test_blocklist.insert(test_data_3);
+    test_blocklist.insert(test_data_2);
+    test_blocklist.insert(test_data_1);
+
+    ASSERT_EQ(2, database::BlockListTestPeer::block_count(test_blocklist));
+    ASSERT_EQ(2, database::BlockListTestPeer::block_size(test_blocklist, 0));
+    ASSERT_EQ(2, database::BlockListTestPeer::block_size(test_blocklist, 1));
+
+    // 获取迭代器
+    auto it = test_blocklist.begin();
+    const auto end = test_blocklist.end();
+
+    // 检查比较运算符
+    EXPECT_EQ(it, test_blocklist.begin());
+    ASSERT_NE(it, end);
+
+    // 检查 operator*
+    EXPECT_STREQ("a", (*it).key);
+    EXPECT_EQ(1, (*it).value);
+
+    // 检查 operator->
+    EXPECT_STREQ("a", it->key);
+    EXPECT_EQ(1, it->value);
+
+    // 检查前置自增
+    ++it;
+
+    ASSERT_NE(it, end);
+    EXPECT_STREQ("b", it->key);
+    EXPECT_EQ(2, it->value);
+
+    // 检查后置自增，同时触发跨块读取
+    auto old_it = it++;
+
+    ASSERT_NE(it, end);
+
+    EXPECT_STREQ("b", old_it->key);
+    EXPECT_EQ(2, old_it->value);
+
+    EXPECT_STREQ("b", it->key);
+    EXPECT_EQ(3, it->value);
+
+    // 检查最后一个元素
+    ++it;
+
+    ASSERT_NE(it, end);
+    EXPECT_STREQ("d", it->key);
+    EXPECT_EQ(4, it->value);
+
+    // 最后一个元素自增，正常到达 end
+    ++it;
+
+    EXPECT_EQ(it, end);
+    EXPECT_FALSE(it != end);
+
+    // 检查非法迭代器操作
+    EXPECT_THROW(++it, bookstore::BookStoreError);
+    EXPECT_THROW(it++, bookstore::BookStoreError);
+    EXPECT_THROW(*it, bookstore::BookStoreError);
+    EXPECT_THROW(it.operator->(), bookstore::BookStoreError);
+
+    // 检查范围 for 遍历
+    const std::array<Data<char[61], int>, 4> expected_data{
+        test_data_1, test_data_2, test_data_3, test_data_4};
+
+    std::size_t index = 0;
+
+    for (const auto& data : test_blocklist) {
+        ASSERT_LT(index, expected_data.size());
+
+        EXPECT_STREQ(expected_data[index].key, data.key);
+        EXPECT_EQ(expected_data[index].value, data.value);
+
+        ++index;
+    }
+
+    EXPECT_EQ(expected_data.size(), index);
+
+    // 检查不同迭代器之间的独立性
+    auto it1 = test_blocklist.begin();
+    auto it2 = test_blocklist.begin();
+
+    EXPECT_EQ(it1, it2);
+
+    ++it1;
+    ++it1;
+
+    EXPECT_NE(it1, it2);
+    EXPECT_EQ(3, it1->value);
+    EXPECT_EQ(1, it2->value);
+}

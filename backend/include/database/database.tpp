@@ -1,6 +1,7 @@
 #pragma once
 #include "database.h"
 #include "database/blocklist.h"
+#include <cstddef>
 #include <cstring>
 #include <filesystem>
 #include <type_traits>
@@ -10,6 +11,11 @@ template <class KEY, class VALUE, std::size_t CAPACITY>
 DataBase<KEY, VALUE, CAPACITY>::DataBase(const std::string& logic_data_path)
     : logic_data_path_(logic_data_path), metadata_path_(logic_data_path_ + ".metadata"),
       data_path_(logic_data_path_ + ".data"), blocklist_(metadata_path_, data_path_) {}
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
+std::size_t DataBase<KEY, VALUE, CAPACITY>::size() {
+    return blocklist_.size();
+}
 
 template <class KEY, class VALUE, std::size_t CAPACITY>
 void DataBase<KEY, VALUE, CAPACITY>::insert(const Data<KEY, VALUE>& val) {
@@ -46,4 +52,15 @@ void DataBase<KEY, VALUE, CAPACITY>::modify(const Data<KEY, VALUE>& old_val,
                                             const Data<KEY, VALUE>& new_val) {
     blocklist_.modify(old_val, new_val);
 }
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
+typename DataBase<KEY, VALUE, CAPACITY>::Iterator DataBase<KEY, VALUE, CAPACITY>::begin() {
+    return blocklist_.begin();
+}
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
+typename DataBase<KEY, VALUE, CAPACITY>::Iterator DataBase<KEY, VALUE, CAPACITY>::end() {
+    return blocklist_.end();
+}
+
 } // namespace database

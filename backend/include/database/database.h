@@ -29,12 +29,22 @@ private:
     using FindKey = std::conditional_t<IS_CHAR_ARRAY, const char*, const KEY&>;
 
 public:
+    using Iterator =
+        typename BlockList<KEY, VALUE, CAPACITY>::Iterator; ///< Forwarded input iterator type
+
     /**
      * @brief Open or initialize a database from a logical path prefix
      *
      * @param logic_database_path Base path prefix used to derive `.metadata` and `.data` files
      */
     explicit DataBase(const std::string& logic_database_path);
+
+    /**
+     * @brief Return the total number of entries stored in the database
+     *
+     * @return Total number of stored entries
+     */
+    std::size_t size();
 
     /**
      * @brief Insert a key-value entry into the database
@@ -65,6 +75,20 @@ public:
      * @param new_val New entry to store
      */
     void modify(const Data<KEY, VALUE>& old_val, const Data<KEY, VALUE>& new_val);
+
+    /**
+     * @brief Return an iterator to the first entry in ascending (key, value) order
+     *
+     * @return Iterator pointing to the beginning (equals end() if empty)
+     */
+    Iterator begin();
+
+    /**
+     * @brief Return a past-the-end iterator for this database
+     *
+     * @return Past-the-end iterator
+     */
+    Iterator end();
 };
 } // namespace database
 

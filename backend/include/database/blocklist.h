@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstring>
 #include <ios>
+#include <iterator>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -220,6 +221,118 @@ private:
 
 public:
     /**
+     * @brief Forward input iterator traversing all entries in ascending (key, value) order
+     */
+    class Iterator {
+        friend class BlockList;
+
+    public:
+        using iterator_category = std::input_iterator_tag;
+        using value_type = Data<KEY, VALUE>;
+        using difference_type = std::ptrdiff_t;
+        using pointer = const value_type*;
+        using reference = const value_type&;
+
+    private:
+        BlockList* owner_ = nullptr;
+        std::size_t block_index_ = 0;
+        std::size_t data_index_ = 0;
+
+        Block buffer_{};
+
+        /**
+         * @brief Construct an iterator positioned at a specific block and intra-block index
+         *
+         * @param owner Owning BlockList instance
+         * @param block_index Logical index of the block in metadata_
+         * @param data_index Entry index within the block
+         */
+        Iterator(BlockList* owner, std::size_t block_index, std::size_t data_index);
+
+        /**
+         * @brief Read the block at the given logical index from disk into buffer_
+         *
+         * @param block_index Logical index of the block in metadata_
+         */
+        void load_block(std::size_t block_index);
+
+        /**
+         * @brief Verify that the iterator points to a valid entry
+         *
+         * @throws bookstore::BookStoreError if the iterator is null, past-the-end, or out of range
+         */
+        void check_valid() const;
+
+    public:
+        /**
+         * @brief Default-construct a null iterator
+         */
+        Iterator() = default;
+
+        /**
+         * @brief Dereference the iterator to access the current entry
+         *
+         * @return Const reference to the current Data entry
+         * @throws bookstore::BookStoreError if the iterator is invalid
+         */
+        reference operator*() const;
+
+        /**
+         * @brief Access members of the current entry
+         *
+         * @return Const pointer to the current Data entry
+         * @throws bookstore::BookStoreError if the iterator is invalid
+         */
+        pointer operator->() const;
+
+        /**
+         * @brief Advance the iterator to the next entry in logical order (prefix)
+         *
+         * @return Reference to this iterator after advancing
+         * @throws bookstore::BookStoreError if the iterator is invalid
+         */
+        Iterator& operator++();
+
+        /**
+         * @brief Advance the iterator to the next entry in logical order (postfix)
+         *
+         * @return Copy of the iterator prior to advancing
+         * @throws bookstore::BookStoreError if the iterator is invalid
+         */
+        Iterator operator++(int);
+
+        /**
+         * @brief Compare two iterators for equality
+         *
+         * @param other Iterator to compare against
+         * @return true if both iterators refer to the same owner and position
+         */
+        bool operator==(const Iterator& other) const noexcept;
+
+        /**
+         * @brief Compare two iterators for inequality
+         *
+         * @param other Iterator to compare against
+         * @return true if the iterators differ in owner or position
+         */
+        bool operator!=(const Iterator& other) const noexcept;
+    };
+
+    /**
+     * @brief Return an iterator to the first entry in ascending order
+     *
+     * @return Iterator pointing to the beginning (equals end() if empty)
+     */
+    Iterator begin();
+
+    /**
+     * @brief Return a past-the-end iterator for this block list
+     *
+     * @return Past-the-end iterator
+     */
+    Iterator end();
+
+    /**
      * @brief Construct a BlockList backed by metadata and data files
      *
      * @param metadata_path Path to the metadata file
@@ -234,6 +347,13 @@ public:
      * @brief Flush pending in-memory metadata changes to disk
      */
     void flush();
+
+    /**
+     * @brief Return the total number of entries stored in the block list
+     *
+     * @return Total number of entries across all blocks
+     */
+    std::size_t size();
 
     /**
      * @brief Merge two adjacent blocks
