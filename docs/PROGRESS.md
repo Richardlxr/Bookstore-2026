@@ -2,14 +2,14 @@
 
 > 本文档用于持续记录 Bookstore-2026 的阶段完成情况、当前进行中事项与下一步计划，方便跨会话协作与进度回溯。
 
-**最后更新**：`2026-12-10`
+**最后更新**：`2026-12-11`
 
 ---
 
 ## 当前焦点（In Progress）
 
-- **撰写《总体设计文档》准备 12.15 中期检查**：基于已对齐的 [需求分析文档.md](./需求分析文档.md)（`v1.0`）与 [总体设计草稿笔记.md](./总体设计草稿笔记.md)，完善模块划分、外存文件布局、类接口契约与关键边界策略。
-- **推进前置作业验收与业务层开发**：磁盘存储引擎三层封装（`FileManager` + `BlockList` + `DataBase`）已全部通过单元测试（16/16）；下一步对接 12.19 前置作业评测，并规划顺序流水/日志存储与核心业务模块（`M1~M3`）。
+- **业务层前置开发（数据结构类型 → Validator）**：基于已定稿的 [总体设计文档.md](./总体设计文档.md)（`v1.1`），已完成 `BlockList` / `DataBase` 的 `size()` 与 `Iterator`（`begin`/`end`）接口扩展及全部单测（**18/18**），并建好 `backend/{include,src}/bookstore/` 文件骨架；下一步推进：① 设计全部数据结构类型（`types.h`）→ ② 实现 `types.h` 与 `validator.h`。
+- **备战 12.15 中期检查与 12.19 前置作业验收**：[需求分析文档.md](./需求分析文档.md)（`v1.1`）与 [总体设计文档.md](./总体设计文档.md)（`v1.1`）均已定稿；存储引擎（`FileManager` / `BlockList` / `DataBase`）已通过 **18/18** 单元测试。
 
 ---
 
@@ -19,9 +19,9 @@
 | --- | --- | :---: | --- |
 | `2026-12-03` | 仓库初始化、工程基建与 CI 搭建 | ✅ 已完成 | CMake/Presets、clang-format、GitHub Actions、GoogleTest/CTest 骨架、GUI/OpenAPI 占位 |
 | `2026-12-08` | **需求分析文档检查** | ✅ 已完成 | `v0.1` 按期基线化并完成检查 |
-| `2026-12-09` | 对齐《标准要求文档》，启动《总体设计文档》 | ✅ 已对齐 | 已同步 [标准要求.md](./标准要求.md) 与 [bonus.md](./bonus.md)，[需求分析文档.md](./需求分析文档.md) 升级至 `v1.0`（重绘全套 7 张 SVG，`Q-01 ~ Q-08` 全部收敛）；公开测试点本地解压至 `testcases/1075/`（已 gitignore） |
-| `2026-12-15` | 中期检查（总体设计文档 + 主体构思） | 🔄 进行中 | 基于 [总体设计草稿笔记.md](./总体设计草稿笔记.md) 与已落地的存储引擎设计展开正式文档 |
-| `2026-12-19` | 通过前置作业评测（外存块状链表） | 🟢 实现与单测就绪 | `FileManager` / `BlockList` / `DataBase` 均已完成并通过 16/16 单元测试，待正式前置评测验收 |
+| `2026-12-09` | 对齐《标准要求文档》，启动《总体设计文档》 | ✅ 已对齐 | 已同步 [标准要求.md](./标准要求.md) 与 [bonus.md](./bonus.md)，[需求分析文档.md](./需求分析文档.md) 升级至 `v1.1`（重绘全套 7 张 SVG，`Q-01 ~ Q-08` 与公开测点边界全部收敛）；209 组公开测试点本地解压至 `testcases/`（已 gitignore） |
+| `2026-12-15` | 中期检查（总体设计文档 + 主体构思） | 🟢 文档定稿就绪 | [总体设计文档.md](./总体设计文档.md)（`v1.1`）已定稿并完成 `D-01 ~ D-07` 全部决策，核心模块文件骨架已落地，待 12.15 中期检查 |
+| `2026-12-19` | 通过前置作业评测（外存块状链表） | 🟢 实现与单测就绪 | `FileManager` / `BlockList` / `DataBase` 均已完成（含 `size()` 与 `Iterator`）并通过 18/18 单元测试，待正式前置评测验收 |
 | `2026-12-31` | 通过主评测（公开 + 非公开）及 Bonus 交付 | ⏳ 待开始 | Bonus 目标：Electron GUI (`5.5`) + Cache (`1.5`) + UTF-8 校验 (`1.5`) + Validator (`1.5`) |
 | `2027-01-02` | Code Review | ⏳ 待开始 | 保持原子提交、统一风格与 `< 5 MiB` 仓库体积（当前 `.git` 约 `0.5 MiB`） |
 
@@ -40,18 +40,23 @@
   - 梳理并更新 [总体设计草稿笔记.md](./总体设计草稿笔记.md)：Command Pattern、`BookstoreContext` 聚合上下文、解耦领域 Manager + `SessionManager`、RAII 存储引擎分层、`BlockList` 块内升序与逻辑/物理分离不变量及 Bonus 扩展插槽。
 - **磁盘存储引擎核心层实现与全量单测（`2026-12-06` – `2026-12-10`）**
   - **`FileManager`**（`backend/include/database/filemanager.{h,tpp}`、`backend/src/database/filemanager.cpp`）：完成 RAII 二进制文件管理、自动建父目录与打开校验、`size`/`append`/`read`/`write`，`FileManagerTest` **6/6 通过**；
-  - **`BlockList<KEY, VALUE, Capacity>`**（`backend/include/database/blocklist.{h,tpp}`）：完成一键多值有序外存块状链表全套接口（初始化、元数据持久化与析构刷盘、`Insert`、`Exist`、`Find`、`Split`、`Erase`、`Merge`、`Modify`），`BlockListTest` **7/7 通过**；
-  - **`DataBase<KEY, VALUE, CAPACITY>`**（`backend/include/database/database.{h,tpp}`）：完成单逻辑路径前缀自动派生 `.metadata`/`.data` 的高层模板封装，`DataBaseTest` **3/3 通过**；
-  - 全部 **16/16** 单元测试在 Debug + ASan/UBSan 下通过，`clang-format` 与 Release `./code` 构建均通过。
+  - **`BlockList<KEY, VALUE, CAPACITY>`**（`backend/include/database/blocklist.{h,tpp}`）：完成一键多值有序外存块状链表全套接口（初始化、元数据持久化与析构刷盘、`insert`、`exist`、`find`、`split`、`erase`、`merge`、`modify`、`size`、`Iterator` 及 `begin`/`end`），`BlockListTest` **9/9 通过**；
+  - **`DataBase<KEY, VALUE, CAPACITY>`**（`backend/include/database/database.{h,tpp}`）：完成单逻辑路径前缀自动派生 `.metadata`/`.data` 的高层模板封装（含 `size`、`begin`/`end` 透传），`DataBaseTest` **3/3 通过**；
+  - 全部 **18/18** 单元测试在 Debug + ASan/UBSan 下通过，`clang-format` 与 Release `./code` 构建均通过。
+- **需求边界定案、总体设计定稿与业务目录建档（`2026-12-10` – `2026-12-11`）**
+  - 结合全部 209 组公开测试点完成 [需求分析文档.md](./需求分析文档.md)（`v1.1`）第 9.2 节边界定案；
+  - 完成 [总体设计文档.md](./总体设计文档.md)（`v1.1`）定稿，敲定 `D-01 ~ D-07`（单 `Parser` + `SessionContext` 统一鉴权 + 三领域 Manager + `main()` 引用装配 + 全量 7 组 `DataBase` 14 文件布局 + `241` 字节 UTF-8 预留 + `int64_t` 定点数分 + `./data` 默认数据目录）；
+  - 更新 `.gitignore` 忽略运行期数据目录与数据文件，将 CTest E2E 测试改为显式 opt-in 开关（`BOOKSTORE_ENABLE_E2E_TESTS`，默认 `OFF`），并按总体设计文档建好 `backend/include/bookstore/`（7 个头文件）与 `backend/src/bookstore/`（5 个源文件）骨架。
 
 ---
 
 ## 下一步 TODO（Next Up）
 
-1. **[P0 / 12.15]** 基于 [需求分析文档.md](./需求分析文档.md)（`v1.0`）与 [总体设计草稿笔记.md](./总体设计草稿笔记.md) 正式撰写《总体设计文档》，备战中期检查。
-2. **[P0 / 12.19]** 针对前置作业评测做压力/边界验证并完成 12.19 前置作业验收。
-3. **[P1 / 后续]** 依次实现顺序流水/日志存储与核心业务模块（`AccountManager`、`SessionManager`、`BookManager`、`FinanceManager`、`LogManager`、`CliParser`）并对接 `testcases/1075/` 跑通 E2E 测试。
-4. **[P2 / Bonus]** 推进 Cache（1.5）→ UTF-8 中文输入验证（1.5）→ Validator（1.5）→ Server + Electron GUI 前端（5.5）。
+1. **[P0 / 当前]** 设计所有出现的数据结构类型（`types.h`：定长键/字符串、金额定点数 `Money`、落盘记录结构体及查询/修改参数类型等）。
+2. **[P0 / 当前]** 实现 `types` 与 `validator`（字段字符集、长度与公开口径数值词法校验）并补齐对应单元测试。
+3. **[P0 / 12.19]** 针对前置作业评测做压力/边界验证并完成 12.19 前置作业验收。
+4. **[P1 / 后续]** 依次实现核心业务模块（`SessionContext`、`LogManager`、`AccountManager`、`BookManager`、`Parser` 与 `cli/main.cpp`）并对接 `testcases/`（`run_tests` / `-DBOOKSTORE_ENABLE_E2E_TESTS=ON`）跑通 E2E 测试。
+5. **[P2 / Bonus]** 推进 Cache（1.5）→ UTF-8 中文输入验证（1.5）→ Validator（1.5）→ Server + Electron GUI 前端（5.5）。
 
 ---
 
@@ -63,5 +68,6 @@
 | `2026-12-04` | 补充最小 `main` 入口桩通过 CI 链接检查；建立需求分析文档结构模板 |
 | `2026-12-05` | 完成需求分析文档 `v0.1` 定稿（含用例图、业务流图、0/1 层 DFD 共 7 张 SVG）、沉淀总体设计草稿笔记、建立进度日志 |
 | `2026-12-06` – `2026-12-08` | 完成 `FileManager` 实现与 6 项单测；启动 `BlockList` 实现并打通 `Initialization` 单测 |
-| `2026-12-09` | 同步上游《标准要求》与《Bonus》，升级需求分析文档至 `v1.0` 并重绘全套 7 张 SVG；本地解压公开测试点至 `testcases/1075/`；完成 `BlockList` 的 `Insert`/`Exist`/`Split`/`Merge`/`Erase`/`Modify` 与对应单测，修复 Linux GCC `<cstring>` 可移植性问题 |
-| `2026-12-10` | 完成 `BlockList::Find` 与析构刷盘、完善 `FileManager` 自动建父目录、实现 `DataBase` 逻辑路径封装层并补齐全部单测（`FileManager` 6 + `BlockList` 7 + `DataBase` 3 = **16/16 全绿**） |
+| `2026-12-09` | 同步上游《标准要求》与《Bonus》，升级需求分析文档至 `v1.0` 并重绘全套 7 张 SVG；本地解压公开测试点至 `testcases/`；完成 `BlockList` 的 `Insert`/`Exist`/`Split`/`Merge`/`Erase`/`Modify` 与对应单测，修复 Linux GCC `<cstring>` 可移植性问题 |
+| `2026-12-10` | 完成 `BlockList::Find` 与析构刷盘、完善 `FileManager` 自动建父目录、实现 `DataBase` 逻辑路径封装层并补齐全部单测（16/16 全绿）；结合 209 组公开测试点将需求分析文档定案至 `v1.1`；完成总体设计文档 `v1.0` 定稿与 `.gitignore` 数据规则更新 |
+| `2026-12-11` | 升级总体设计文档至 `v1.1`（全量 7 组外存统一走 `DataBase`，总文件数 14 ≤ 20）；创建 `backend/{include,src}/bookstore/` 12 个模块骨架并将 E2E 测试改为 opt-in；实现 `BlockList`/`DataBase` 的 `size()` 与 `Iterator`（`begin`/`end`）及对应单测（18/18 全绿）并补全 Doxygen 注释 |
