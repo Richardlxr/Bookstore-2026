@@ -1,0 +1,156 @@
+#include "bookstore/types.h"
+
+#include <gtest/gtest.h>
+
+namespace bookstore {
+
+TEST(FixedStrTest, DefaultInitialization) {
+    FixedStr<31> str;
+
+    EXPECT_STREQ(str.c_str(), "");
+    EXPECT_EQ(str.size(), 0);
+    EXPECT_EQ(str.capacity(), 30);
+}
+
+TEST(FixedStrTest, Construction) {
+    FixedStr<5> str("abcd");
+
+    EXPECT_STREQ(str.c_str(), "abcd");
+    EXPECT_EQ(str.size(), 4);
+
+    EXPECT_THROW(FixedStr<5>("abcde"), std::length_error);
+
+    EXPECT_THROW(FixedStr<5>(std::string_view("a\0b", 3)), std::invalid_argument);
+}
+
+TEST(FixedStrTest, CopyAndAssignment) {
+    FixedStr<31> a("hello");
+    FixedStr<31> b(a);
+    FixedStr<31> c;
+
+    c = a;
+
+    EXPECT_EQ(a, b);
+    EXPECT_EQ(a, c);
+
+    c = FixedStr<31>("hi");
+
+    EXPECT_NE(a, c);
+    EXPECT_STREQ(c.c_str(), "hi");
+}
+
+TEST(FixedStrTest, Comparison) {
+    FixedStr<31> a("abc");
+    FixedStr<31> b("abd");
+    FixedStr<31> c("abc");
+    FixedStr<31> d("abcd");
+
+    EXPECT_EQ(a, c);
+    EXPECT_NE(a, b);
+
+    EXPECT_LT(a, b);
+    EXPECT_GT(b, a);
+
+    EXPECT_LE(a, c);
+    EXPECT_GE(a, c);
+
+    EXPECT_LT(a, d);
+}
+
+TEST(TypesTest, DefaultInitialization) {
+    AccountRecord account;
+    BookInfo book;
+    TransactionInfo transaction;
+    Log log;
+
+    EXPECT_EQ(account.user_id, UserId{});
+    EXPECT_EQ(account.password, Password{});
+    EXPECT_EQ(account.privilege, Privilege::GUEST);
+
+    EXPECT_EQ(book.isbn, Isbn{});
+    EXPECT_EQ(book.name, BookName{});
+    EXPECT_EQ(book.author, Author{});
+    EXPECT_EQ(book.keyword, Keyword{});
+    EXPECT_EQ(book.stock, 0);
+    EXPECT_EQ(book.price, 0);
+
+    EXPECT_EQ(transaction.tx_id, 0);
+    EXPECT_EQ(transaction.transaction_type, TransactionType::PURCHASE);
+    EXPECT_EQ(transaction.book_isbn, Isbn{});
+    EXPECT_EQ(transaction.quantity, 0);
+    EXPECT_EQ(transaction.total_amount, 0);
+    EXPECT_EQ(transaction.operator_id, UserId{});
+
+    EXPECT_EQ(log.log_id, 0);
+    EXPECT_EQ(log.operator_id, UserId{});
+    EXPECT_EQ(log.operator_privilege, Privilege::GUEST);
+    EXPECT_EQ(log.behavior_type, BehaviorType::SU);
+    EXPECT_FALSE(log.user_id.has_value());
+    EXPECT_FALSE(log.isbn.has_value());
+}
+
+TEST(TypesTest, AccountRecordComparison) {
+    AccountRecord a{UserId("root"), Password("password"), Privilege::ADMIN};
+
+    AccountRecord b = a;
+
+    EXPECT_EQ(a, b);
+
+    b.privilege = Privilege::CUSTOMER;
+
+    EXPECT_NE(a, b);
+    EXPECT_GT(a, b);
+}
+
+TEST(TypesTest, BookInfoComparison) {
+    BookInfo a{Isbn("001"), BookName("C++"), Author("author"), Keyword("programming"), 10, 1000};
+
+    BookInfo b;
+
+    b = a;
+
+    EXPECT_EQ(a, b);
+
+    b.price = 2000;
+
+    EXPECT_NE(a, b);
+    EXPECT_LT(a, b);
+
+    b = a;
+    b.stock = 20;
+
+    EXPECT_NE(a, b);
+    EXPECT_LT(a, b);
+}
+
+TEST(TypesTest, TransactionInfoComparison) {
+    TransactionInfo a{1, TransactionType::SALE, Isbn("001"), 10, 1000, UserId("user1")};
+
+    TransactionInfo b = a;
+
+    EXPECT_EQ(a, b);
+
+    b.operator_id = UserId("user2");
+
+    EXPECT_NE(a, b);
+    EXPECT_LT(a, b);
+}
+
+TEST(TypesTest, LogComparison) {
+    Log a{1, UserId("root"), Privilege::ADMIN, BehaviorType::SELECT, std::nullopt, std::nullopt};
+
+    Log b = a;
+
+    EXPECT_EQ(a, b);
+
+    b.isbn = Isbn("001");
+
+    EXPECT_NE(a, b);
+    EXPECT_LT(a, b);
+
+    a = b;
+
+    EXPECT_EQ(a, b);
+}
+
+} // namespace bookstore
