@@ -1,3 +1,5 @@
 #pragma once
 
-namespace bookstore {} // namespace bookstore
+namespace bookstore {
+class SessionContext {};
+} // namespace bookstore
