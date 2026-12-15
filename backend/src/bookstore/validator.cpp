@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <sstream>
 #include <string_view>
 #include <system_error>
 
@@ -14,6 +15,10 @@ namespace bookstore::validator {
 // ==================== Helpers ====================
 
 namespace {
+bool have_no_extra_args(std::istringstream& ss) {
+    ss >> std::ws;
+    return ss.eof();
+}
 
 bool is_visible_ascii(char c) noexcept { return c >= 0x21 && c <= 0x7E; }
 

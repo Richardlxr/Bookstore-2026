@@ -4,7 +4,7 @@
 #include <string_view>
 
 namespace bookstore::validator {
-
+bool have_no_extra_args(std::istringstream& ss);
 // ==================== Line ====================
 
 bool is_valid_line(std::string_view line) noexcept;
