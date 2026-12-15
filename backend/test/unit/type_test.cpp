@@ -90,7 +90,7 @@ TEST(TypesTest, DefaultInitialization) {
 }
 
 TEST(TypesTest, AccountRecordComparison) {
-    AccountRecord a{UserId("root"), Password("password"), Privilege::ADMIN};
+    AccountRecord a{UserId("root"), UserName("test"), Password("password"), Privilege::ADMIN};
 
     AccountRecord b = a;
 

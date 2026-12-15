@@ -117,6 +117,7 @@ public:
 };
 
 using UserId = FixedStr<31>;
+using UserName = FixedStr<31>;
 using Password = FixedStr<31>;
 using Isbn = FixedStr<21>;
 using BookName = FixedStr<241>;
@@ -129,6 +130,7 @@ using Money = std::int64_t;
 
 struct AccountRecord {
     UserId user_id{};
+    UserName user_name{};
     Password password{};
     Privilege privilege{Privilege::GUEST};
 
