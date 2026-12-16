@@ -15,6 +15,9 @@
 
 namespace bookstore {
 
+/**
+ * @brief User privilege levels defined by the bookstore specification
+ */
 enum class Privilege : std::uint8_t {
     GUEST = 0,
     CUSTOMER = 1,
@@ -22,6 +25,9 @@ enum class Privilege : std::uint8_t {
     ADMIN = 7,
 };
 
+/**
+ * @brief Auditable operation types recorded in system logs
+ */
 enum class BehaviorType : std::uint8_t {
     SU,
     LOGOUT,
@@ -35,6 +41,9 @@ enum class BehaviorType : std::uint8_t {
     BUY,
 };
 
+/**
+ * @brief Recognized CLI command tokens
+ */
 enum class Command : std::uint8_t {
     UNKNOWN = 0,
     QUIT,
@@ -54,6 +63,7 @@ enum class Command : std::uint8_t {
     REPORT,
 };
 
+/// Lookup table mapping CLI command keywords to Command enum values
 inline const std::unordered_map<std::string, Command> COMMAND_MAP{
     {"quit", Command::QUIT},
     {"exit", Command::EXIT},
@@ -72,6 +82,11 @@ inline const std::unordered_map<std::string, Command> COMMAND_MAP{
     {"report", Command::REPORT},
 };
 
+/**
+ * @brief Fixed-capacity, null-terminated, trivially copyable string for disk serialization
+ *
+ * @tparam N Buffer size in bytes including the terminating null byte (max string length is N - 1)
+ */
 template <std::size_t N> class FixedStr {
 private:
     static_assert(N > 0, "FixedStr capacity must be positive");
@@ -79,8 +94,18 @@ private:
     char str_[N]{};
 
 public:
+    /**
+     * @brief Default-construct an empty FixedStr
+     */
     FixedStr() = default;
 
+    /**
+     * @brief Construct a FixedStr from a string view
+     *
+     * @param s Source string view (length must be < N and contain no embedded '\0')
+     * @throws std::length_error if s.size() >= N
+     * @throws std::invalid_argument if s contains an embedded null character
+     */
     explicit FixedStr(std::string_view s) {
         if (s.size() >= N) {
             throw std::length_error("FixedStr is too long");
@@ -101,10 +126,25 @@ public:
 
     FixedStr& operator=(const FixedStr&) = default;
 
+    /**
+     * @brief Return a pointer to the null-terminated character buffer
+     *
+     * @return Pointer to the internal C-string
+     */
     [[nodiscard]] const char* c_str() const noexcept { return str_; }
 
+    /**
+     * @brief Return the current string length in bytes excluding the null terminator
+     *
+     * @return Length of the stored string
+     */
     [[nodiscard]] std::size_t size() const noexcept { return std::strlen(str_); }
 
+    /**
+     * @brief Return the maximum number of characters storable excluding the null terminator
+     *
+     * @return N - 1
+     */
     [[nodiscard]] constexpr std::size_t capacity() const noexcept { return N - 1; }
 
     friend bool operator==(const FixedStr& a, const FixedStr& b) noexcept {
@@ -124,10 +164,14 @@ using BookName = FixedStr<241>;
 using Author = FixedStr<241>;
 using Keyword = FixedStr<241>;
 
+/// Fixed-point monetary amount stored in integer cents (0.01 currency units)
 using Money = std::int64_t;
 
 // Account
 
+/**
+ * @brief Persistent user account record stored in AccountDatabase
+ */
 struct AccountRecord {
     UserId user_id{};
     UserName user_name{};
@@ -143,6 +187,9 @@ using AccountDatabase = database::DataBase<UserId, AccountRecord>;
 
 // Book
 
+/**
+ * @brief Persistent book record stored in BookInfoDatabase
+ */
 struct BookInfo {
     Isbn isbn{};
     BookName name{};
@@ -168,11 +215,17 @@ using KeywordIndex = database::DataBase<Keyword, Isbn, 64>;
 
 // Transaction
 
+/**
+ * @brief Direction of a financial transaction
+ */
 enum class TransactionType : std::uint8_t {
     PURCHASE,
     SALE,
 };
 
+/**
+ * @brief Persistent financial transaction record stored in TransactionDatabase
+ */
 struct TransactionInfo {
     std::uint64_t tx_id{0};
 
@@ -195,6 +248,9 @@ using TransactionDatabase = database::DataBase<std::uint64_t, TransactionInfo>;
 
 // Log
 
+/**
+ * @brief Persistent system operation log entry stored in LogDatabase
+ */
 struct Log {
     std::uint64_t log_id{0};
 
@@ -215,12 +271,18 @@ struct Log {
 
 using LogDatabase = database::DataBase<std::uint64_t, Log>;
 
+/**
+ * @brief Single login frame stored in SessionContext
+ */
 struct Session {
     UserId user_id;
-    Isbn isbn;
+    std::optional<Isbn> isbn;
     Privilege privilege;
 };
 
+/**
+ * @brief Aggregated financial summary returned by LogManager::show_finance
+ */
 struct Summary {};
 
 // Compile-time checks
