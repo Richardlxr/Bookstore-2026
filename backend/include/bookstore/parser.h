@@ -1,13 +1,8 @@
 #pragma once
-#include "bookstore/account_manager.h"
-#include "bookstore/book_manager.h"
-#include "bookstore/log_manager.h"
-#include "bookstore/session_context.h"
 #include "bookstore/types.h"
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <string>
 #include <string_view>
 
 namespace bookstore {
@@ -18,6 +13,11 @@ namespace bookstore {
  * Reads user commands from standard input, validates lexical syntax, dispatches
  * operations to the core manager components, and formats CLI output.
  */
+
+class AccountManager;
+class BookManager;
+class LogManager;
+class SessionContext;
 class Parser {
 private:
     AccountManager& account_manager_;
