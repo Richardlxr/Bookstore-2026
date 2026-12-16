@@ -215,6 +215,14 @@ struct Log {
 
 using LogDatabase = database::DataBase<std::uint64_t, Log>;
 
+struct Session {
+    UserId user_id;
+    Isbn isbn;
+    Privilege privilege;
+};
+
+struct Summary {};
+
 // Compile-time checks
 
 static_assert(std::is_trivially_copyable_v<UserId>);
