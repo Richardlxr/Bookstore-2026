@@ -7,17 +7,17 @@
 
 namespace bookstore {
 
+class AccountManager;
+class BookManager;
+class LogManager;
+class SessionContext;
+
 /**
  * @brief Command-line parser and dispatcher for the bookstore system
  *
  * Reads user commands from standard input, validates lexical syntax, dispatches
  * operations to the core manager components, and formats CLI output.
  */
-
-class AccountManager;
-class BookManager;
-class LogManager;
-class SessionContext;
 class Parser {
 private:
     AccountManager& account_manager_;
@@ -40,7 +40,14 @@ public:
            LogManager& log_manager,
            SessionContext& session_context);
 
+    /**
+     * @brief Map a command keyword token to its corresponding Command enum value
+     *
+     * @param cmd Raw command keyword token
+     * @return Matched Command value, or Command::UNKNOWN if unrecognized
+     */
     static Command identify_command(std::string_view cmd);
+
     /**
      * @brief Run the main input loop, parsing and dispatching commands until EOF or exit
      */
