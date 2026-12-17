@@ -1,5 +1,7 @@
 #pragma once
 #include "bookstore/types.h"
+#include <cstdint>
+#include <optional>
 #include <string>
 
 namespace bookstore {
@@ -20,7 +22,7 @@ private:
     std::string name_index_logic_path_;
     std::string author_index_logic_path_;
     std::string keyword_index_logic_path_;
-    BookInfoDatabase account_db_;
+    BookInfoDatabase book_db_;
     SessionContext& session_context_;
     LogManager& log_manager_;
 
@@ -33,16 +35,16 @@ public:
      * @brief Construct a BookManager backed by primary book storage and secondary indexes
      *
      * @param logic_path Logical path prefix for the primary book database
-     * @param name_index_logic_path_ Logical path prefix for the book-name secondary index
-     * @param author_index_logic_path_ Logical path prefix for the author secondary index
-     * @param keyword_index_logic_path_ Logical path prefix for the keyword inverted index
+     * @param name_index_logic_path Logical path prefix for the book-name secondary index
+     * @param author_index_logic_path Logical path prefix for the author secondary index
+     * @param keyword_index_logic_path Logical path prefix for the keyword inverted index
      * @param session_context Reference to the active login session stack
      * @param log_manager Reference to the logging and finance subsystem
      */
     BookManager(const std::string& logic_path,
-                const std::string& name_index_logic_path_,
-                const std::string& author_index_logic_path_,
-                const std::string& keyword_index_logic_path_,
+                const std::string& name_index_logic_path,
+                const std::string& author_index_logic_path,
+                const std::string& keyword_index_logic_path,
                 SessionContext& session_context,
                 LogManager& log_manager);
 
@@ -52,13 +54,13 @@ public:
      * @param isbn Exact ISBN filter (std::nullopt if unused)
      * @param book_name Exact book name filter (std::nullopt if unused)
      * @param author Exact author filter (std::nullopt if unused)
-     * @param keywords Single keyword filter (std::nullopt if unused)
+     * @param keyword Single keyword filter (std::nullopt if unused)
      * @throws bookstore::BookStoreError if privilege check fails or filter criteria are invalid
      */
     void show_book(const std::optional<Isbn>& isbn,
                    const std::optional<BookName>& book_name,
                    const std::optional<Author>& author,
-                   const std::optional<Keyword>& keywords);
+                   const std::optional<Keyword>& keyword);
 
     /**
      * @brief Purchase copies of a book, deduct stock, and record sales revenue ({1})
@@ -67,7 +69,7 @@ public:
      * @param quantity Positive number of copies to purchase
      * @throws bookstore::BookStoreError if privilege check fails, book is absent, quantity is invalid, or stock is insufficient
      */
-    void buy_book(const Isbn& isbn, uint64_t quantity);
+    void buy_book(const Isbn& isbn, std::uint64_t quantity);
 
     /**
      * @brief Select a book by ISBN for the current session, creating an empty book record if absent ({3})
@@ -90,7 +92,7 @@ public:
     void modify(const std::optional<Isbn>& isbn,
                 const std::optional<BookName>& book_name,
                 const std::optional<Author>& author,
-                const std::optional<Keyword>& keywords,
+                const std::optional<Keywords>& keywords,
                 std::optional<Money> price);
 
     /**
@@ -100,6 +102,6 @@ public:
      * @param total_cost Positive total procurement cost in cents
      * @throws bookstore::BookStoreError if privilege check fails, no book is selected, or arguments are invalid
      */
-    void import(uint64_t quantity, const Money& total_cost);
+    void import(std::uint64_t quantity, const Money& total_cost);
 };
 } // namespace bookstore
