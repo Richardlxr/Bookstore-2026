@@ -14,7 +14,6 @@ namespace bookstore::validator {
 
 // ==================== Helpers ====================
 
-namespace {
 bool have_no_extra_args(std::istringstream& ss) {
     ss >> std::ws;
     return ss.eof();
@@ -145,8 +144,6 @@ std::int64_t parse_nonnegative_money(std::string_view s) {
 
     return integer * 100 + fraction;
 }
-
-} // namespace
 
 // ==================== Line ====================
 
