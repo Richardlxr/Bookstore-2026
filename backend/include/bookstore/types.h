@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <iostream>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -154,6 +155,7 @@ public:
     friend std::strong_ordering operator<=>(const FixedStr& a, const FixedStr& b) noexcept {
         return std::strcmp(a.str_, b.str_) <=> 0;
     }
+    friend std::ostream& operator<<(std::ostream& os, const FixedStr& s) { return os << s.str_; }
 };
 
 using UserId = FixedStr<31>;
@@ -163,10 +165,36 @@ using Isbn = FixedStr<21>;
 using BookName = FixedStr<241>;
 using Author = FixedStr<241>;
 using Keyword = FixedStr<241>;
+using Keywords = FixedStr<241>;
+
+inline std::vector<Keyword> split_keywords(const Keywords& keywords) {
+    std::vector<Keyword> result{};
+    std::string_view sv(keywords.c_str());
+
+    while (!sv.empty()) {
+        auto pos = sv.find('|');
+
+        result.emplace_back(sv.substr(0, pos));
+
+        if (pos == std::string_view::npos) {
+            break;
+        }
+
+        sv.remove_prefix(pos + 1);
+    }
+
+    return result;
+}
 
 /// Fixed-point monetary amount stored in integer cents (0.01 currency units)
 using Money = std::int64_t;
 
+inline std::string format_money(std::int64_t cents) {
+    auto integer = cents / 100;
+    auto fraction = cents % 100;
+
+    return std::to_string(integer) + "." + (fraction < 10 ? "0" : "") + std::to_string(fraction);
+}
 // Account
 
 /**
@@ -195,7 +223,7 @@ struct BookInfo {
     BookName name{};
     Author author{};
 
-    Keyword keyword{}; // Single string containing multiple keywords
+    Keywords keywords{}; // Single string containing multiple keywords
 
     std::uint64_t stock{0};
     Money price{0};
@@ -275,9 +303,9 @@ using LogDatabase = database::DataBase<std::uint64_t, Log>;
  * @brief Single login frame stored in SessionContext
  */
 struct Session {
-    UserId user_id;
-    std::optional<Isbn> isbn;
-    Privilege privilege;
+    UserId user_id{};
+    std::optional<Isbn> isbn{std::nullopt};
+    Privilege privilege{Privilege::GUEST};
 };
 
 /**
@@ -293,6 +321,7 @@ static_assert(std::is_trivially_copyable_v<Isbn>);
 static_assert(std::is_trivially_copyable_v<BookName>);
 static_assert(std::is_trivially_copyable_v<Author>);
 static_assert(std::is_trivially_copyable_v<Keyword>);
+static_assert(std::is_trivially_copyable_v<Keywords>);
 
 static_assert(std::is_trivially_copyable_v<AccountRecord>);
 static_assert(std::is_trivially_copyable_v<BookInfo>);

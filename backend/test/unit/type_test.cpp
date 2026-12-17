@@ -70,7 +70,7 @@ TEST(TypesTest, DefaultInitialization) {
     EXPECT_EQ(book.isbn, Isbn{});
     EXPECT_EQ(book.name, BookName{});
     EXPECT_EQ(book.author, Author{});
-    EXPECT_EQ(book.keyword, Keyword{});
+    EXPECT_EQ(book.keywords, Keywords{});
     EXPECT_EQ(book.stock, 0);
     EXPECT_EQ(book.price, 0);
 
@@ -103,7 +103,7 @@ TEST(TypesTest, AccountRecordComparison) {
 }
 
 TEST(TypesTest, BookInfoComparison) {
-    BookInfo a{Isbn("001"), BookName("C++"), Author("author"), Keyword("programming"), 10, 1000};
+    BookInfo a{Isbn("001"), BookName("C++"), Author("author"), Keywords("programming"), 10, 1000};
 
     BookInfo b;
 
