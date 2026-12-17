@@ -1,5 +1,6 @@
 #include "bookstore/book_manager.h"
 #include "bookstore/session_context.h"
+#include <algorithm>
 #include <iostream>
 
 namespace bookstore {
