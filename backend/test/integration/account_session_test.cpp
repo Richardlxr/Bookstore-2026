@@ -113,6 +113,7 @@ TEST_F(AccountSessionIntegrationTest, NestedLoginStackAndSelectionIsolation) {
 
     EXPECT_EQ(session_context_->curr_user_id(), alice);
     EXPECT_EQ(session_context_->curr_privilege(), Privilege::CUSTOMER);
+    EXPECT_FALSE(session_context_->curr_isbn().has_value());
 
     EXPECT_TRUE(session_context_->is_logged_in(root));
     EXPECT_TRUE(session_context_->is_logged_in(alice));
@@ -122,6 +123,7 @@ TEST_F(AccountSessionIntegrationTest, NestedLoginStackAndSelectionIsolation) {
     ASSERT_NO_THROW(account_manager_->su(alice, alice_password));
 
     EXPECT_EQ(session_context_->curr_user_id(), alice);
+    EXPECT_FALSE(session_context_->curr_isbn().has_value());
 
     ASSERT_NO_THROW(session_context_->select_book(isbn_alice_nested));
 
@@ -131,6 +133,7 @@ TEST_F(AccountSessionIntegrationTest, NestedLoginStackAndSelectionIsolation) {
 
     EXPECT_EQ(session_context_->curr_user_id(), bob);
     EXPECT_EQ(session_context_->curr_privilege(), Privilege::CUSTOMER);
+    EXPECT_FALSE(session_context_->curr_isbn().has_value());
 
     ASSERT_NO_THROW(session_context_->select_book(isbn_bob));
 

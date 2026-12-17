@@ -134,21 +134,30 @@ TEST_F(SessionContextTest, SelectAndUpdateIsbn) {
 
     EXPECT_EQ(session_context_.curr_isbn(), isbn_a);
 
-    // 第三层：继承 ISBN001，随后选择 ISBN002
+    // 第三层：新登录帧初始不选中任何书籍，随后选择 ISBN002
     session_context_.log_in(bob, Privilege::EMPLOYEE);
 
-    EXPECT_EQ(session_context_.curr_isbn(), isbn_a);
+    EXPECT_FALSE(session_context_.curr_isbn().has_value());
 
     session_context_.select_book(isbn_b);
 
     EXPECT_EQ(session_context_.curr_isbn(), isbn_b);
 
-    // 第四层：继承 ISBN002，随后选择 ISBN001
+    // 第四层：同一账户或新账户再次登录，新帧初始均不选中任何书籍，随后选择 ISBN001
     session_context_.log_in(charlie, Privilege::EMPLOYEE);
 
-    EXPECT_EQ(session_context_.curr_isbn(), isbn_b);
+    EXPECT_FALSE(session_context_.curr_isbn().has_value());
 
     session_context_.select_book(isbn_a);
+
+    EXPECT_EQ(session_context_.curr_isbn(), isbn_a);
+
+    // 同一账户重复嵌套登录同样不继承外层选中的书籍
+    session_context_.log_in(charlie, Privilege::EMPLOYEE);
+
+    EXPECT_FALSE(session_context_.curr_isbn().has_value());
+
+    session_context_.pop_session();
 
     EXPECT_EQ(session_context_.curr_isbn(), isbn_a);
 

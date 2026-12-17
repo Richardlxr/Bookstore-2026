@@ -61,7 +61,7 @@ void SessionContext::require_privilige(const Privilege min_privilege) {
 }
 
 void SessionContext::log_in(const UserId& user_id, const Privilege privilege) {
-    Session new_session;
+    Session new_session{};
     new_session.user_id = user_id;
     new_session.privilege = privilege;
     if (session_context_.empty()) {
@@ -69,7 +69,7 @@ void SessionContext::log_in(const UserId& user_id, const Privilege privilege) {
         push_session(new_session);
         return;
     }
-    new_session.isbn = curr_isbn();
+    new_session.isbn = std::nullopt;
 
     push_session(new_session);
 }
