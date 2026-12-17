@@ -191,6 +191,10 @@ TEST_F(AccountManagerTest, SuAndLogout) {
     // test from root account initialization.
     session_context_->log_in(UserId("test_admin"), Privilege::ADMIN);
 
+    // Higher-privilege users still fail if an explicit wrong password is supplied.
+    EXPECT_THROW(account_manager_->su(alice, Password("wrong")), BookStoreError);
+    EXPECT_EQ(session_context_->curr_privilege(), Privilege::ADMIN);
+
     // Higher-privilege users can log in to lower-privilege
     // accounts without providing a password.
     ASSERT_NO_THROW(account_manager_->su(alice, std::nullopt));
@@ -216,6 +220,10 @@ TEST_F(AccountManagerTest, ChangePassword) {
     const Password admin_passwd("admin_password");
 
     ASSERT_NO_THROW(account_manager_->register_account(user_id, old_passwd, UserName("Alice")));
+
+    // Guest users ({0}) cannot change passwords even with the correct current password.
+    EXPECT_THROW(account_manager_->change_password(user_id, new_passwd, old_passwd),
+                 BookStoreError);
 
     ASSERT_NO_THROW(account_manager_->su(user_id, old_passwd));
 
@@ -254,8 +262,19 @@ TEST_F(AccountManagerTest, ChangePassword) {
     // Administrators can bypass the current password.
     session_context_->log_in(UserId("test_admin"), Privilege::ADMIN);
 
-    ASSERT_NO_THROW(account_manager_->change_password(user_id, admin_passwd, std::nullopt));
+    // Administrators still fail if an explicit wrong current password is supplied.
+    EXPECT_THROW(account_manager_->change_password(user_id, admin_passwd, Password("wrong")),
+                 BookStoreError);
 
+    // Administrators can bypass the current password for any existing account, including root.
+    ASSERT_NO_THROW(account_manager_->change_password(user_id, admin_passwd, std::nullopt));
+    ASSERT_NO_THROW(
+        account_manager_->change_password(UserId("root"), Password("root_new"), std::nullopt));
+
+    ASSERT_NO_THROW(account_manager_->logout());
+
+    EXPECT_THROW(account_manager_->su(UserId("root"), Password("sjtu")), BookStoreError);
+    ASSERT_NO_THROW(account_manager_->su(UserId("root"), Password("root_new")));
     ASSERT_NO_THROW(account_manager_->logout());
 
     EXPECT_THROW(account_manager_->su(user_id, new_passwd), BookStoreError);

@@ -11,7 +11,7 @@ AccountManager::AccountManager(const std::string& logic_path,
     : logic_path_(logic_path), account_db_(logic_path), session_context_(session_context),
       log_manager_(log_manager) {
     if (account_db_.size() == 0) {
-        AccountRecord new_account;
+        AccountRecord new_account{};
         UserId user_id("root");
         Password passwd("sjtu");
         UserName user_name("root");
@@ -64,7 +64,7 @@ void AccountManager::register_account(const UserId& user_id,
         throw BookStoreError("UserId already exists");
     }
 
-    AccountRecord new_account;
+    AccountRecord new_account{};
     new_account.user_id = user_id;
     new_account.password = passwd;
     new_account.user_name = user_name;
@@ -76,6 +76,7 @@ void AccountManager::register_account(const UserId& user_id,
 void AccountManager::change_password(const UserId& user_id,
                                      const Password& new_passwd,
                                      const std::optional<Password>& curr_passwd) {
+    session_context_.require_privilige(Privilege::CUSTOMER);
     const auto account = account_db_.find(user_id);
 
     if (account.empty() || account.size() > 1) {
@@ -84,7 +85,8 @@ void AccountManager::change_password(const UserId& user_id,
 
     if (!curr_passwd.has_value()) {
         if (session_context_.curr_privilege() != Privilege::ADMIN ||
-            account[0].privilege >= session_context_.curr_privilege()) {
+            (session_context_.curr_privilege() != Privilege::ADMIN &&
+             account[0].privilege >= session_context_.curr_privilege())) {
             throw BookStoreError("Privilege too low");
         }
     }
@@ -113,7 +115,7 @@ void AccountManager::user_add(const UserId& user_id,
         throw BookStoreError("Privilege too low");
     }
 
-    AccountRecord new_account;
+    AccountRecord new_account{};
     new_account.user_id = user_id;
     new_account.password = passwd;
     new_account.user_name = user_name;
