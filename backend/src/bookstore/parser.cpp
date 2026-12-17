@@ -1,4 +1,7 @@
 #include "bookstore/parser.h"
+#include "bookstore/account_manager.h"
+#include "bookstore/book_manager.h"
+#include "bookstore/log_manager.h"
 #include "bookstore/types.h"
 #include "bookstore/validator.h"
 #include "error/error.h"
@@ -27,7 +30,7 @@ Command Parser::identify_command(std::string_view cmd) {
 }
 
 void Parser::parse_input() {
-    std::string line;
+    std::string line{};
 
     auto require = [](bool condition) {
         if (!condition) {
@@ -44,7 +47,7 @@ void Parser::parse_input() {
             require(validator::is_valid_line(line));
 
             std::istringstream ss(line);
-            std::string cmd;
+            std::string cmd{};
 
             if (!(ss >> cmd)) {
                 continue;
@@ -60,9 +63,9 @@ void Parser::parse_input() {
                 }
 
                 case Command::SU: {
-                    std::string user_id_str;
-                    std::string password_str;
-                    std::optional<Password> password;
+                    std::string user_id_str{};
+                    std::string password_str{};
+                    std::optional<Password> password{};
 
                     require(static_cast<bool>(ss >> user_id_str));
                     require(validator::is_valid_user_id(user_id_str));
@@ -85,9 +88,9 @@ void Parser::parse_input() {
                 }
 
                 case Command::REGISTER: {
-                    std::string user_id_str;
-                    std::string password_str;
-                    std::string user_name_str;
+                    std::string user_id_str{};
+                    std::string password_str{};
+                    std::string user_name_str{};
 
                     require(static_cast<bool>(ss >> user_id_str >> password_str >> user_name_str));
 
@@ -104,12 +107,12 @@ void Parser::parse_input() {
                 }
 
                 case Command::PASSWD: {
-                    std::string user_id_str;
-                    std::string first_password;
-                    std::string second_password;
+                    std::string user_id_str{};
+                    std::string first_password{};
+                    std::string second_password{};
 
-                    std::optional<Password> curr_passwd;
-                    std::string new_password;
+                    std::optional<Password> curr_passwd{};
+                    std::string new_password{};
 
                     require(static_cast<bool>(ss >> user_id_str >> first_password));
 
@@ -133,10 +136,10 @@ void Parser::parse_input() {
                 }
 
                 case Command::USERADD: {
-                    std::string user_id_str;
-                    std::string password_str;
-                    std::string privilege_str;
-                    std::string user_name_str;
+                    std::string user_id_str{};
+                    std::string password_str{};
+                    std::string privilege_str{};
+                    std::string user_name_str{};
 
                     require(static_cast<bool>(ss >> user_id_str >> password_str >> privilege_str >>
                                               user_name_str));
@@ -159,7 +162,7 @@ void Parser::parse_input() {
                 }
 
                 case Command::DELETE: {
-                    std::string user_id_str;
+                    std::string user_id_str{};
 
                     require(static_cast<bool>(ss >> user_id_str));
                     require(validator::have_no_extra_args(ss));
@@ -171,13 +174,14 @@ void Parser::parse_input() {
 
                 case Command::SHOW:
                 case Command::MODIFY: {
-                    std::optional<Isbn> isbn;
-                    std::optional<BookName> book_name;
-                    std::optional<Author> author;
-                    std::optional<Keyword> keywords;
-                    std::optional<Money> price;
+                    std::optional<Isbn> isbn{};
+                    std::optional<BookName> book_name{};
+                    std::optional<Author> author{};
+                    std::optional<Keyword> keyword{};
+                    std::optional<Keywords> keywords{};
+                    std::optional<Money> price{};
 
-                    std::string arg;
+                    std::string arg{};
                     bool is_show = command == Command::SHOW;
 
                     // show 不带参数时展示所有图书
@@ -185,14 +189,14 @@ void Parser::parse_input() {
                     if (!(ss >> arg)) {
                         require(is_show);
 
-                        show_book(isbn, book_name, author, keywords);
+                        show_book(isbn, book_name, author, keyword);
                         break;
                     }
 
                     // 特殊命令：show finance ([Count])?
                     if (is_show && arg == "finance") {
-                        std::string count_str;
-                        std::optional<std::size_t> count;
+                        std::string count_str{};
+                        std::optional<std::size_t> count{};
 
                         if (ss >> count_str) {
                             count = static_cast<std::size_t>(validator::parse_count(count_str));
@@ -242,15 +246,15 @@ void Parser::parse_input() {
                             author.emplace(value);
 
                         } else if (option == "-keyword") {
-                            require(!keywords.has_value());
-
                             if (is_show) {
+                                require(!keyword.has_value());
                                 require(validator::is_valid_keyword(value));
+                                keyword.emplace(value);
                             } else {
+                                require(!keywords.has_value());
                                 require(validator::is_valid_keywords(value));
+                                keywords.emplace(value);
                             }
-
-                            keywords.emplace(value);
 
                         } else if (option == "-price") {
                             require(!is_show);
@@ -271,7 +275,7 @@ void Parser::parse_input() {
                     } while (ss >> arg);
 
                     if (is_show) {
-                        show_book(isbn, book_name, author, keywords);
+                        show_book(isbn, book_name, author, keyword);
                     } else {
                         modify(isbn, book_name, author, keywords, price);
                     }
@@ -280,8 +284,8 @@ void Parser::parse_input() {
                 }
 
                 case Command::BUY: {
-                    std::string isbn_str;
-                    std::string quantity_str;
+                    std::string isbn_str{};
+                    std::string quantity_str{};
 
                     require(static_cast<bool>(ss >> isbn_str >> quantity_str));
 
@@ -296,7 +300,7 @@ void Parser::parse_input() {
                 }
 
                 case Command::SELECT: {
-                    std::string isbn_str;
+                    std::string isbn_str{};
 
                     require(static_cast<bool>(ss >> isbn_str));
                     require(validator::have_no_extra_args(ss));
@@ -307,8 +311,8 @@ void Parser::parse_input() {
                 }
 
                 case Command::IMPORT: {
-                    std::string quantity_str;
-                    std::string total_cost_str;
+                    std::string quantity_str{};
+                    std::string total_cost_str{};
 
                     require(static_cast<bool>(ss >> quantity_str >> total_cost_str));
 
@@ -331,7 +335,7 @@ void Parser::parse_input() {
                 }
 
                 case Command::REPORT: {
-                    std::string report_type;
+                    std::string report_type{};
 
                     require(static_cast<bool>(ss >> report_type));
                     require(validator::have_no_extra_args(ss));
@@ -360,43 +364,59 @@ void Parser::parse_input() {
 }
 // ==================== Account Commands ====================
 
-void Parser::login(const UserId& user_id, const std::optional<Password>& passwd) {}
+void Parser::login(const UserId& user_id, const std::optional<Password>& passwd) {
+    account_manager_.su(user_id, passwd);
+}
 
-void Parser::logout() {}
+void Parser::logout() { account_manager_.logout(); }
 
 void Parser::tourist_register(const UserId& user_id,
                               const Password& passwd,
-                              const UserName& user_name) {}
+                              const UserName& user_name) {
+    account_manager_.register_account(user_id, passwd, user_id);
+}
 
 void Parser::change_password(const UserId& user_id,
                              const Password& new_passwd,
-                             const std::optional<Password>& curr_passwd) {}
+                             const std::optional<Password>& curr_passwd) {
+    account_manager_.change_password(user_id, new_passwd, curr_passwd);
+}
 
 void Parser::user_add(const UserId& user_id,
                       const Password& passwd,
                       const Privilege privilege,
-                      const UserName& user_name) {}
+                      const UserName& user_name) {
+    account_manager_.user_add(user_id, passwd, privilege, user_name);
+}
 
-void Parser::delete_account(const UserId& user_id) {}
+void Parser::delete_account(const UserId& user_id) { account_manager_.delete_account(user_id); }
 
 // ==================== Book Commands ====================
 
 void Parser::show_book(const std::optional<Isbn>& isbn,
                        const std::optional<BookName>& book_name,
                        const std::optional<Author>& author,
-                       const std::optional<Keyword>& keywords) {}
+                       const std::optional<Keyword>& keyword) {
+    book_manager_.show_book(isbn, book_name, author, keyword);
+}
 
-void Parser::buy_book(const Isbn& isbn, uint64_t quantity) {}
+void Parser::buy_book(const Isbn& isbn, uint64_t quantity) {
+    book_manager_.buy_book(isbn, quantity);
+}
 
-void Parser::select_book(const Isbn& isbn) {}
+void Parser::select_book(const Isbn& isbn) { book_manager_.select_book(isbn); }
 
 void Parser::modify(const std::optional<Isbn>& isbn,
                     const std::optional<BookName>& book_name,
                     const std::optional<Author>& author,
-                    const std::optional<Keyword>& keywords,
-                    std::optional<Money> price) {}
+                    const std::optional<Keywords>& keywords,
+                    std::optional<Money> price) {
+    book_manager_.modify(isbn, book_name, author, keywords, price);
+}
 
-void Parser::import(uint64_t quantity, const Money& total_cost) {}
+void Parser::import(uint64_t quantity, const Money& total_cost) {
+    book_manager_.import(quantity, total_cost);
+}
 
 // ==================== Log & Finance Commands ====================
 

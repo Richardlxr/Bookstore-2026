@@ -117,12 +117,12 @@ public:
      * @param isbn Exact ISBN filter (std::nullopt if unused)
      * @param book_name Exact book name filter (std::nullopt if unused)
      * @param author Exact author filter (std::nullopt if unused)
-     * @param keywords Single keyword filter (std::nullopt if unused)
+     * @param keyword Single keyword filter (std::nullopt if unused)
      */
     void show_book(const std::optional<Isbn>& isbn = std::nullopt,
                    const std::optional<BookName>& book_name = std::nullopt,
                    const std::optional<Author>& author = std::nullopt,
-                   const std::optional<Keyword>& keywords = std::nullopt);
+                   const std::optional<Keyword>& keyword = std::nullopt);
 
     /**
      * @brief Purchase a positive quantity of a book and print the total cost ({1} `buy [ISBN] [Quantity]`)
@@ -152,7 +152,7 @@ public:
     void modify(const std::optional<Isbn>& isbn = std::nullopt,
                 const std::optional<BookName>& book_name = std::nullopt,
                 const std::optional<Author>& author = std::nullopt,
-                const std::optional<Keyword>& keywords = std::nullopt,
+                const std::optional<Keywords>& keywords = std::nullopt,
                 std::optional<Money> price = std::nullopt);
 
     /**
