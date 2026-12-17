@@ -146,11 +146,11 @@ void BlockList<KEY, VALUE, CAPACITY>::split(std::size_t target) {
 template <class KEY, class VALUE, std::size_t CAPACITY>
 void BlockList<KEY, VALUE, CAPACITY>::insert(const Data<KEY, VALUE>& val) {
     if (block_count_ == 0) {
-        MetaData first_metadata;
+        MetaData first_metadata{};
         first_metadata.max_data = val;
         first_metadata.size = 1;
 
-        Block data;
+        Block data{};
         data[0] = val;
         first_metadata.offset = data_manager_.append(data);
         metadata_.push_back(first_metadata);

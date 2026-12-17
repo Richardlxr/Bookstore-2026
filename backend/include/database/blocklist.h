@@ -128,9 +128,9 @@ private:
      * @brief In-memory directory entry describing a single block on disk
      */
     struct MetaData {
-        std::streamoff offset;
-        std::size_t size;
-        Data<KEY, VALUE> max_data;
+        std::streamoff offset{0};
+        std::size_t size{0};
+        Data<KEY, VALUE> max_data{};
     };
 
     using Block = std::array<Data<KEY, VALUE>, CAPACITY>;
@@ -139,8 +139,8 @@ private:
     static constexpr std::size_t BLOCK_SIZE = sizeof(Block);
     static constexpr std::size_t DATA_SIZE = sizeof(Data<KEY, VALUE>);
 
-    std::vector<MetaData> metadata_;
-    std::size_t block_count_;
+    std::vector<MetaData> metadata_{};
+    std::size_t block_count_{0};
 
     std::string metadata_path_;
     std::string data_path_;
