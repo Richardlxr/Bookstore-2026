@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace bookstore {
 
@@ -49,27 +50,29 @@ public:
                 LogManager& log_manager);
 
     /**
-     * @brief Query and display books matching an optional single filter, ordered by ISBN ascending ({1})
+     * @brief Query books matching an optional single filter, ordered by ISBN ascending ({1})
      *
      * @param isbn Exact ISBN filter (std::nullopt if unused)
      * @param book_name Exact book name filter (std::nullopt if unused)
      * @param author Exact author filter (std::nullopt if unused)
      * @param keyword Single keyword filter (std::nullopt if unused)
+     * @return Matching books sorted by ISBN ascending (empty if no book matches)
      * @throws bookstore::BookStoreError if privilege check fails or filter criteria are invalid
      */
-    void show_book(const std::optional<Isbn>& isbn,
-                   const std::optional<BookName>& book_name,
-                   const std::optional<Author>& author,
-                   const std::optional<Keyword>& keyword);
+    std::vector<BookInfo> show_book(const std::optional<Isbn>& isbn,
+                                    const std::optional<BookName>& book_name,
+                                    const std::optional<Author>& author,
+                                    const std::optional<Keyword>& keyword);
 
     /**
      * @brief Purchase copies of a book, deduct stock, and record sales revenue ({1})
      *
      * @param isbn ISBN of the book to purchase
      * @param quantity Positive number of copies to purchase
+     * @return Total purchase price in cents
      * @throws bookstore::BookStoreError if privilege check fails, book is absent, quantity is invalid, or stock is insufficient
      */
-    void buy_book(const Isbn& isbn, std::uint64_t quantity);
+    Money buy_book(const Isbn& isbn, std::uint64_t quantity);
 
     /**
      * @brief Select a book by ISBN for the current session, creating an empty book record if absent ({3})

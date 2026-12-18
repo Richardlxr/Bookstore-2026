@@ -15,9 +15,10 @@ namespace bookstore {
 Parser::Parser(AccountManager& account_manager,
                BookManager& book_manager,
                LogManager& log_manager,
-               SessionContext& session_context)
+               std::istream& in,
+               std::ostream& out)
     : account_manager_(account_manager), book_manager_(book_manager), log_manager_(log_manager),
-      session_context_(session_context) {}
+      in_(in), out_(out) {}
 
 Command Parser::identify_command(std::string_view cmd) {
     auto it = COMMAND_MAP.find(std::string(cmd));
@@ -38,7 +39,7 @@ void Parser::parse_input() {
         }
     };
 
-    while (std::getline(std::cin, line)) {
+    while (std::getline(in_, line)) {
         if (!line.empty() && line.back() == '\r') {
             line.pop_back();
         }
@@ -358,7 +359,7 @@ void Parser::parse_input() {
             }
 
         } catch (const BookStoreError&) {
-            std::cout << "Invalid\n";
+            out_ << "Invalid\n";
         }
     }
 }
@@ -397,11 +398,22 @@ void Parser::show_book(const std::optional<Isbn>& isbn,
                        const std::optional<BookName>& book_name,
                        const std::optional<Author>& author,
                        const std::optional<Keyword>& keyword) {
-    book_manager_.show_book(isbn, book_name, author, keyword);
+    auto books = book_manager_.show_book(isbn, book_name, author, keyword);
+
+    if (books.empty()) {
+        out_ << '\n';
+        return;
+    }
+
+    for (const auto& book : books) {
+        out_ << book.isbn << '\t' << book.name << '\t' << book.author << '\t' << book.keywords
+             << '\t' << format_money(book.price) << '\t' << book.stock << '\n';
+    }
 }
 
 void Parser::buy_book(const Isbn& isbn, uint64_t quantity) {
-    book_manager_.buy_book(isbn, quantity);
+    Money total = book_manager_.buy_book(isbn, quantity);
+    out_ << format_money(total) << '\n';
 }
 
 void Parser::select_book(const Isbn& isbn) { book_manager_.select_book(isbn); }

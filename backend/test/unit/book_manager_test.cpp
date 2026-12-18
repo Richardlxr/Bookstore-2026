@@ -1,4 +1,3 @@
-
 #include "bookstore/book_manager.h"
 #include "bookstore/log_manager.h"
 #include "bookstore/session_context.h"
@@ -14,6 +13,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -30,6 +30,8 @@ using namespace bookstore;
  */
 class BookManagerTest : public ::testing::Test {
 protected:
+    using BookList = std::vector<BookInfo>;
+
     fs::path test_dir_;
 
     std::string book_db_path_;
@@ -109,6 +111,22 @@ protected:
         return output.str();
     }
 
+    static BookInfo make_book(std::string_view isbn,
+                              std::string_view name = "",
+                              std::string_view author = "",
+                              std::string_view keywords = "",
+                              Money price = 0,
+                              std::uint64_t stock = 0) {
+        BookInfo info{};
+        info.isbn = Isbn(isbn);
+        info.name = BookName(name);
+        info.author = Author(author);
+        info.keywords = Keywords(keywords);
+        info.price = price;
+        info.stock = stock;
+        return info;
+    }
+
     void login_employee() { session_context_->log_in(UserId("employee"), Privilege::EMPLOYEE); }
 
     void login_customer() { session_context_->log_in(UserId("customer"), Privilege::CUSTOMER); }
@@ -138,35 +156,35 @@ protected:
     }
 
     /**
-     * @brief Query books and capture their exact output.
+     * @brief Query books and return matching structured BookInfo records.
      */
-    std::string show(const std::optional<Isbn>& isbn = std::nullopt,
-                     const std::optional<BookName>& name = std::nullopt,
-                     const std::optional<Author>& author = std::nullopt,
-                     const std::optional<Keyword>& keyword = std::nullopt) {
+    BookList show(const std::optional<Isbn>& isbn = std::nullopt,
+                  const std::optional<BookName>& name = std::nullopt,
+                  const std::optional<Author>& author = std::nullopt,
+                  const std::optional<Keyword>& keyword = std::nullopt) {
 
-        return capture_output([&] { book_manager_->show_book(isbn, name, author, keyword); });
+        return book_manager_->show_book(isbn, name, author, keyword);
     }
 
-    std::string show_all() { return show(); }
+    BookList show_all() { return show(); }
 
-    std::string show_by_isbn(std::string_view isbn) { return show(Isbn(isbn)); }
+    BookList show_by_isbn(std::string_view isbn) { return show(Isbn(isbn)); }
 
-    std::string show_by_name(std::string_view name) { return show(std::nullopt, BookName(name)); }
+    BookList show_by_name(std::string_view name) { return show(std::nullopt, BookName(name)); }
 
-    std::string show_by_author(std::string_view author) {
+    BookList show_by_author(std::string_view author) {
         return show(std::nullopt, std::nullopt, Author(author));
     }
 
-    std::string show_by_keyword(std::string_view keyword) {
+    BookList show_by_keyword(std::string_view keyword) {
         return show(std::nullopt, std::nullopt, std::nullopt, Keyword(keyword));
     }
 
     /**
-     * @brief Buy books and capture the total price output.
+     * @brief Buy books and return the total price in cents.
      */
-    std::string buy(std::string_view isbn, std::uint64_t quantity) {
-        return capture_output([&] { book_manager_->buy_book(Isbn(isbn), quantity); });
+    Money buy(std::string_view isbn, std::uint64_t quantity) {
+        return book_manager_->buy_book(Isbn(isbn), quantity);
     }
 };
 
@@ -209,11 +227,11 @@ TEST_F(BookManagerTest, CustomerPermissionRestrictions) {
 
     EXPECT_THROW(book_manager_->import(1, Money{100}), BookStoreError);
 
-    EXPECT_EQ(show_by_isbn("001"), "001\tBook\tAuthor\tkey\t10.00\t10\n");
+    EXPECT_EQ(show_by_isbn("001"), (BookList{make_book("001", "Book", "Author", "key", 1000, 10)}));
 
-    EXPECT_EQ(buy("001", 1), "10.00\n");
+    EXPECT_EQ(buy("001", 1), Money{1000});
 
-    EXPECT_EQ(show_by_isbn("001"), "001\tBook\tAuthor\tkey\t10.00\t9\n");
+    EXPECT_EQ(show_by_isbn("001"), (BookList{make_book("001", "Book", "Author", "key", 1000, 9)}));
 }
 
 TEST_F(BookManagerTest, AdminPermissionAllowed) {
@@ -226,9 +244,9 @@ TEST_F(BookManagerTest, AdminPermissionAllowed) {
 
     EXPECT_NO_THROW(book_manager_->import(10, Money{100}));
 
-    EXPECT_EQ(show_by_isbn("001"), "001\tBook\t\t\t10.00\t10\n");
+    EXPECT_EQ(show_by_isbn("001"), (BookList{make_book("001", "Book", "", "", 1000, 10)}));
 
-    EXPECT_EQ(buy("001", 1), "10.00\n");
+    EXPECT_EQ(buy("001", 1), Money{1000});
 }
 
 // ============================================================
@@ -242,9 +260,9 @@ TEST_F(BookManagerTest, SelectCreatesMissingBook) {
 
     EXPECT_EQ(session_context_->curr_isbn(), Isbn("001"));
 
-    EXPECT_EQ(show_by_isbn("001"), "001\t\t\t\t0.00\t0\n");
+    EXPECT_EQ(show_by_isbn("001"), (BookList{make_book("001")}));
 
-    EXPECT_EQ(show_all(), "001\t\t\t\t0.00\t0\n");
+    EXPECT_EQ(show_all(), (BookList{make_book("001")}));
 }
 
 TEST_F(BookManagerTest, SelectExistingBookPreservesData) {
@@ -257,7 +275,7 @@ TEST_F(BookManagerTest, SelectExistingBookPreservesData) {
 
     EXPECT_EQ(session_context_->curr_isbn(), Isbn("001"));
 
-    EXPECT_EQ(show_all(), "001\tBook\tAuthor\ta|b\t12.50\t10\n");
+    EXPECT_EQ(show_all(), (BookList{make_book("001", "Book", "Author", "a|b", 1250, 10)}));
 }
 
 TEST_F(BookManagerTest, SelectOverridesCurrentSelection) {
@@ -272,9 +290,7 @@ TEST_F(BookManagerTest, SelectOverridesCurrentSelection) {
     book_manager_->select_book(Isbn("001"));
     EXPECT_EQ(session_context_->curr_isbn(), Isbn("001"));
 
-    EXPECT_EQ(show_all(),
-              "001\t\t\t\t0.00\t0\n"
-              "002\t\t\t\t0.00\t0\n");
+    EXPECT_EQ(show_all(), (BookList{make_book("001"), make_book("002")}));
 }
 
 TEST_F(BookManagerTest, SelectionIsSessionLocal) {
@@ -314,7 +330,7 @@ TEST_F(BookManagerTest, SelectedBookPersistsAcrossRestart) {
 
     EXPECT_FALSE(session_context_->curr_isbn().has_value());
 
-    EXPECT_EQ(show_by_isbn("001"), "001\t\t\t\t0.00\t0\n");
+    EXPECT_EQ(show_by_isbn("001"), (BookList{make_book("001")}));
 }
 
 // ============================================================
@@ -328,7 +344,7 @@ TEST_F(BookManagerTest, ModifyRequiresSelectedBook) {
                      std::nullopt, BookName("NewName"), std::nullopt, std::nullopt, std::nullopt),
                  BookStoreError);
 
-    EXPECT_EQ(show_all(), "\n");
+    EXPECT_TRUE(show_all().empty());
 }
 
 TEST_F(BookManagerTest, ModifySingleFieldPreservesOtherFields) {
@@ -338,20 +354,23 @@ TEST_F(BookManagerTest, ModifySingleFieldPreservesOtherFields) {
 
     book_manager_->modify(std::nullopt, BookName("New"), std::nullopt, std::nullopt, std::nullopt);
 
-    EXPECT_EQ(show_by_isbn("001"), "001\tNew\tAuthor\ta|b\t10.00\t10\n");
+    EXPECT_EQ(show_by_isbn("001"), (BookList{make_book("001", "New", "Author", "a|b", 1000, 10)}));
 
     book_manager_->modify(
         std::nullopt, std::nullopt, Author("NewAuthor"), std::nullopt, std::nullopt);
 
-    EXPECT_EQ(show_by_isbn("001"), "001\tNew\tNewAuthor\ta|b\t10.00\t10\n");
+    EXPECT_EQ(show_by_isbn("001"),
+              (BookList{make_book("001", "New", "NewAuthor", "a|b", 1000, 10)}));
 
     book_manager_->modify(std::nullopt, std::nullopt, std::nullopt, Keywords("c|d"), std::nullopt);
 
-    EXPECT_EQ(show_by_isbn("001"), "001\tNew\tNewAuthor\tc|d\t10.00\t10\n");
+    EXPECT_EQ(show_by_isbn("001"),
+              (BookList{make_book("001", "New", "NewAuthor", "c|d", 1000, 10)}));
 
     book_manager_->modify(std::nullopt, std::nullopt, std::nullopt, std::nullopt, Money{2550});
 
-    EXPECT_EQ(show_by_isbn("001"), "001\tNew\tNewAuthor\tc|d\t25.50\t10\n");
+    EXPECT_EQ(show_by_isbn("001"),
+              (BookList{make_book("001", "New", "NewAuthor", "c|d", 2550, 10)}));
 }
 
 TEST_F(BookManagerTest, ModifyAllFields) {
@@ -366,9 +385,10 @@ TEST_F(BookManagerTest, ModifyAllFields) {
         }),
         "");
 
-    EXPECT_EQ(show_by_isbn("001"), "\n");
+    EXPECT_TRUE(show_by_isbn("001").empty());
 
-    EXPECT_EQ(show_by_isbn("002"), "002\tNew\tNewAuthor\tz|a|m\t25.50\t10\n");
+    EXPECT_EQ(show_by_isbn("002"),
+              (BookList{make_book("002", "New", "NewAuthor", "z|a|m", 2550, 10)}));
 
     EXPECT_EQ(session_context_->curr_isbn(), Isbn("002"));
 }
@@ -413,12 +433,13 @@ TEST_F(BookManagerTest, ModifyPreservesKeywordOrder) {
 
     create_book("001", "Book", "Author", "z|a|m");
 
-    EXPECT_EQ(show_by_isbn("001"), "001\tBook\tAuthor\tz|a|m\t10.00\t0\n");
+    EXPECT_EQ(show_by_isbn("001"),
+              (BookList{make_book("001", "Book", "Author", "z|a|m", 1000, 0)}));
 
     book_manager_->modify(
         std::nullopt, std::nullopt, std::nullopt, Keywords("m|z|a"), std::nullopt);
 
-    const std::string expected = "001\tBook\tAuthor\tm|z|a\t10.00\t0\n";
+    const BookList expected{make_book("001", "Book", "Author", "m|z|a", 1000, 0)};
 
     EXPECT_EQ(show_by_isbn("001"), expected);
     EXPECT_EQ(show_by_keyword("m"), expected);
@@ -431,7 +452,7 @@ TEST_F(BookManagerTest, ModifySameNonIsbnValuesIsAllowed) {
 
     create_book("001", "Book", "Author", "a|b", 1000, 10);
 
-    const std::string expected = "001\tBook\tAuthor\ta|b\t10.00\t10\n";
+    const BookList expected{make_book("001", "Book", "Author", "a|b", 1000, 10)};
 
     for (int i = 0; i < 3; ++i) {
         EXPECT_NO_THROW(book_manager_->modify(
@@ -460,9 +481,9 @@ TEST_F(BookManagerTest, ModifyDuplicateIsbnIsAtomic) {
 
     book_manager_->select_book(Isbn("001"));
 
-    const std::string first = "001\tOldName\tOldAuthor\told|shared\t10.00\t10\n";
+    const BookInfo first = make_book("001", "OldName", "OldAuthor", "old|shared", 1000, 10);
 
-    const std::string second = "002\tOther\tOtherAuthor\tshared\t20.00\t5\n";
+    const BookInfo second = make_book("002", "Other", "OtherAuthor", "shared", 2000, 5);
 
     // All arguments are syntactically valid, but the new
     // ISBN conflicts with another existing book.
@@ -477,20 +498,20 @@ TEST_F(BookManagerTest, ModifyDuplicateIsbnIsAtomic) {
               "");
 
     // Verify primary database.
-    EXPECT_EQ(show_all(), first + second);
-    EXPECT_EQ(show_by_isbn("001"), first);
-    EXPECT_EQ(show_by_isbn("002"), second);
+    EXPECT_EQ(show_all(), (BookList{first, second}));
+    EXPECT_EQ(show_by_isbn("001"), (BookList{first}));
+    EXPECT_EQ(show_by_isbn("002"), (BookList{second}));
 
     // Verify old index entries.
-    EXPECT_EQ(show_by_name("OldName"), first);
-    EXPECT_EQ(show_by_author("OldAuthor"), first);
-    EXPECT_EQ(show_by_keyword("old"), first);
-    EXPECT_EQ(show_by_keyword("shared"), first + second);
+    EXPECT_EQ(show_by_name("OldName"), (BookList{first}));
+    EXPECT_EQ(show_by_author("OldAuthor"), (BookList{first}));
+    EXPECT_EQ(show_by_keyword("old"), (BookList{first}));
+    EXPECT_EQ(show_by_keyword("shared"), (BookList{first, second}));
 
     // Verify that no new index entries were inserted.
-    EXPECT_EQ(show_by_name("NewName"), "\n");
-    EXPECT_EQ(show_by_author("NewAuthor"), "\n");
-    EXPECT_EQ(show_by_keyword("new"), "\n");
+    EXPECT_TRUE(show_by_name("NewName").empty());
+    EXPECT_TRUE(show_by_author("NewAuthor").empty());
+    EXPECT_TRUE(show_by_keyword("new").empty());
 
     // Verify current selection.
     EXPECT_EQ(session_context_->curr_isbn(), Isbn("001"));
@@ -501,7 +522,7 @@ TEST_F(BookManagerTest, ModifySameIsbnIsAtomic) {
 
     create_book("001", "Book", "Author", "key", 1000, 10);
 
-    const std::string expected = "001\tBook\tAuthor\tkey\t10.00\t10\n";
+    const BookList expected{make_book("001", "Book", "Author", "key", 1000, 10)};
 
     EXPECT_THROW(
         book_manager_->modify(
@@ -515,9 +536,9 @@ TEST_F(BookManagerTest, ModifySameIsbnIsAtomic) {
     EXPECT_EQ(show_by_author("Author"), expected);
     EXPECT_EQ(show_by_keyword("key"), expected);
 
-    EXPECT_EQ(show_by_name("NewName"), "\n");
-    EXPECT_EQ(show_by_author("NewAuthor"), "\n");
-    EXPECT_EQ(show_by_keyword("new"), "\n");
+    EXPECT_TRUE(show_by_name("NewName").empty());
+    EXPECT_TRUE(show_by_author("NewAuthor").empty());
+    EXPECT_TRUE(show_by_keyword("new").empty());
 
     EXPECT_EQ(session_context_->curr_isbn(), Isbn("001"));
 }
@@ -534,12 +555,12 @@ TEST_F(BookManagerTest, ModifyNameAndAuthorUpdatesIndexes) {
     book_manager_->modify(
         std::nullopt, BookName("NewName"), Author("NewAuthor"), std::nullopt, std::nullopt);
 
-    const std::string expected = "001\tNewName\tNewAuthor\tkey\t10.00\t0\n";
+    const BookList expected{make_book("001", "NewName", "NewAuthor", "key", 1000, 0)};
 
-    EXPECT_EQ(show_by_name("OldName"), "\n");
+    EXPECT_TRUE(show_by_name("OldName").empty());
     EXPECT_EQ(show_by_name("NewName"), expected);
 
-    EXPECT_EQ(show_by_author("OldAuthor"), "\n");
+    EXPECT_TRUE(show_by_author("OldAuthor").empty());
     EXPECT_EQ(show_by_author("NewAuthor"), expected);
 
     // Unchanged keyword index must remain valid.
@@ -554,11 +575,11 @@ TEST_F(BookManagerTest, ModifyKeywordsUpdatesIndexes) {
     book_manager_->modify(
         std::nullopt, std::nullopt, std::nullopt, Keywords("d|b|e"), std::nullopt);
 
-    const std::string expected = "001\tBook\tAuthor\td|b|e\t10.00\t0\n";
+    const BookList expected{make_book("001", "Book", "Author", "d|b|e", 1000, 0)};
 
     // Removed keywords.
-    EXPECT_EQ(show_by_keyword("a"), "\n");
-    EXPECT_EQ(show_by_keyword("c"), "\n");
+    EXPECT_TRUE(show_by_keyword("a").empty());
+    EXPECT_TRUE(show_by_keyword("c").empty());
 
     // Newly inserted keywords.
     EXPECT_EQ(show_by_keyword("d"), expected);
@@ -577,35 +598,35 @@ TEST_F(BookManagerTest, ModifyPreservesOtherBooksSharedIndexes) {
     create_book("001", "Shared", "Author", "shared|a");
     create_book("002", "Shared", "Author", "shared|b");
 
-    const std::string old_first = "001\tShared\tAuthor\tshared|a\t10.00\t0\n";
+    const BookInfo old_first = make_book("001", "Shared", "Author", "shared|a", 1000, 0);
 
-    const std::string second = "002\tShared\tAuthor\tshared|b\t10.00\t0\n";
+    const BookInfo second = make_book("002", "Shared", "Author", "shared|b", 1000, 0);
 
-    ASSERT_EQ(show_by_name("Shared"), old_first + second);
-    ASSERT_EQ(show_by_author("Author"), old_first + second);
-    ASSERT_EQ(show_by_keyword("shared"), old_first + second);
+    ASSERT_EQ(show_by_name("Shared"), (BookList{old_first, second}));
+    ASSERT_EQ(show_by_author("Author"), (BookList{old_first, second}));
+    ASSERT_EQ(show_by_keyword("shared"), (BookList{old_first, second}));
 
     book_manager_->select_book(Isbn("001"));
 
     book_manager_->modify(
         std::nullopt, BookName("New"), Author("NewAuthor"), Keywords("new"), std::nullopt);
 
-    const std::string first = "001\tNew\tNewAuthor\tnew\t10.00\t0\n";
+    const BookInfo first = make_book("001", "New", "NewAuthor", "new", 1000, 0);
 
     // Removing one book's index entries must not remove
     // entries belonging to another book with the same key.
-    EXPECT_EQ(show_by_name("Shared"), second);
-    EXPECT_EQ(show_by_name("New"), first);
+    EXPECT_EQ(show_by_name("Shared"), (BookList{second}));
+    EXPECT_EQ(show_by_name("New"), (BookList{first}));
 
-    EXPECT_EQ(show_by_author("Author"), second);
-    EXPECT_EQ(show_by_author("NewAuthor"), first);
+    EXPECT_EQ(show_by_author("Author"), (BookList{second}));
+    EXPECT_EQ(show_by_author("NewAuthor"), (BookList{first}));
 
-    EXPECT_EQ(show_by_keyword("shared"), second);
-    EXPECT_EQ(show_by_keyword("a"), "\n");
-    EXPECT_EQ(show_by_keyword("b"), second);
-    EXPECT_EQ(show_by_keyword("new"), first);
+    EXPECT_EQ(show_by_keyword("shared"), (BookList{second}));
+    EXPECT_TRUE(show_by_keyword("a").empty());
+    EXPECT_EQ(show_by_keyword("b"), (BookList{second}));
+    EXPECT_EQ(show_by_keyword("new"), (BookList{first}));
 
-    EXPECT_EQ(show_all(), first + second);
+    EXPECT_EQ(show_all(), (BookList{first, second}));
 }
 
 TEST_F(BookManagerTest, ModifyIsbnMigratesAllIndexes) {
@@ -615,10 +636,10 @@ TEST_F(BookManagerTest, ModifyIsbnMigratesAllIndexes) {
 
     book_manager_->modify(Isbn("003"), std::nullopt, std::nullopt, std::nullopt, std::nullopt);
 
-    const std::string expected = "003\tBook\tAuthor\ta|b\t12.50\t10\n";
+    const BookList expected{make_book("003", "Book", "Author", "a|b", 1250, 10)};
 
     EXPECT_EQ(show_all(), expected);
-    EXPECT_EQ(show_by_isbn("001"), "\n");
+    EXPECT_TRUE(show_by_isbn("001").empty());
     EXPECT_EQ(show_by_isbn("003"), expected);
 
     EXPECT_EQ(show_by_name("Book"), expected);
@@ -637,20 +658,20 @@ TEST_F(BookManagerTest, ModifyIsbnAndFieldsMigratesIndexes) {
     book_manager_->modify(
         Isbn("002"), BookName("NewName"), Author("NewAuthor"), Keywords("new|shared"), Money{2000});
 
-    const std::string expected = "002\tNewName\tNewAuthor\tnew|shared\t20.00\t0\n";
+    const BookList expected{make_book("002", "NewName", "NewAuthor", "new|shared", 2000, 0)};
 
     EXPECT_EQ(show_all(), expected);
 
-    EXPECT_EQ(show_by_isbn("001"), "\n");
+    EXPECT_TRUE(show_by_isbn("001").empty());
     EXPECT_EQ(show_by_isbn("002"), expected);
 
-    EXPECT_EQ(show_by_name("OldName"), "\n");
+    EXPECT_TRUE(show_by_name("OldName").empty());
     EXPECT_EQ(show_by_name("NewName"), expected);
 
-    EXPECT_EQ(show_by_author("OldAuthor"), "\n");
+    EXPECT_TRUE(show_by_author("OldAuthor").empty());
     EXPECT_EQ(show_by_author("NewAuthor"), expected);
 
-    EXPECT_EQ(show_by_keyword("old"), "\n");
+    EXPECT_TRUE(show_by_keyword("old").empty());
     EXPECT_EQ(show_by_keyword("new"), expected);
     EXPECT_EQ(show_by_keyword("shared"), expected);
 
@@ -667,10 +688,12 @@ TEST_F(BookManagerTest, ModifyIsbnPreservesSharedIndexes) {
 
     book_manager_->modify(Isbn("003"), std::nullopt, std::nullopt, std::nullopt, std::nullopt);
 
-    const std::string expected = "002\tShared\tAuthor\tkey\t10.00\t0\n"
-                                 "003\tShared\tAuthor\tkey\t10.00\t0\n";
+    const BookList expected{
+        make_book("002", "Shared", "Author", "key", 1000, 0),
+        make_book("003", "Shared", "Author", "key", 1000, 0),
+    };
 
-    EXPECT_EQ(show_by_isbn("001"), "\n");
+    EXPECT_TRUE(show_by_isbn("001").empty());
 
     EXPECT_EQ(show_all(), expected);
     EXPECT_EQ(show_by_name("Shared"), expected);
@@ -685,7 +708,7 @@ TEST_F(BookManagerTest, ModifyPricePreservesIndexes) {
 
     book_manager_->modify(std::nullopt, std::nullopt, std::nullopt, std::nullopt, Money{2500});
 
-    const std::string expected = "001\tBook\tAuthor\ta|b\t25.00\t0\n";
+    const BookList expected{make_book("001", "Book", "Author", "a|b", 2500, 0)};
 
     EXPECT_EQ(show_by_isbn("001"), expected);
     EXPECT_EQ(show_by_name("Book"), expected);
@@ -778,7 +801,7 @@ TEST_F(BookManagerTest, ImportRequiresSelectedBook) {
 
     EXPECT_THROW(book_manager_->import(10, Money{1000}), BookStoreError);
 
-    EXPECT_EQ(show_all(), "\n");
+    EXPECT_TRUE(show_all().empty());
 }
 
 TEST_F(BookManagerTest, ImportIncreasesStockWithoutChangingPrice) {
@@ -788,11 +811,11 @@ TEST_F(BookManagerTest, ImportIncreasesStockWithoutChangingPrice) {
 
     EXPECT_EQ(capture_output([&] { book_manager_->import(10, Money{5000}); }), "");
 
-    EXPECT_EQ(show_by_isbn("001"), "001\tBook\tAuthor\tkey\t12.50\t10\n");
+    EXPECT_EQ(show_by_isbn("001"), (BookList{make_book("001", "Book", "Author", "key", 1250, 10)}));
 
     EXPECT_EQ(capture_output([&] { book_manager_->import(5, Money{3000}); }), "");
 
-    const std::string expected = "001\tBook\tAuthor\tkey\t12.50\t15\n";
+    const BookList expected{make_book("001", "Book", "Author", "key", 1250, 15)};
 
     EXPECT_EQ(show_by_isbn("001"), expected);
 
@@ -814,9 +837,10 @@ TEST_F(BookManagerTest, ImportOnlyChangesSelectedBook) {
 
     book_manager_->import(3, Money{100});
 
-    EXPECT_EQ(show_by_isbn("001"), "001\tFirst\tAuthor\tkey\t10.00\t8\n");
+    EXPECT_EQ(show_by_isbn("001"), (BookList{make_book("001", "First", "Author", "key", 1000, 8)}));
 
-    EXPECT_EQ(show_by_isbn("002"), "002\tSecond\tAuthor\tkey\t20.00\t10\n");
+    EXPECT_EQ(show_by_isbn("002"),
+              (BookList{make_book("002", "Second", "Author", "key", 2000, 10)}));
 }
 
 TEST_F(BookManagerTest, ImportNewlySelectedBook) {
@@ -826,14 +850,14 @@ TEST_F(BookManagerTest, ImportNewlySelectedBook) {
 
     EXPECT_EQ(capture_output([&] { book_manager_->import(10, Money{1000}); }), "");
 
-    EXPECT_EQ(show_by_isbn("001"), "001\t\t\t\t0.00\t10\n");
+    EXPECT_EQ(show_by_isbn("001"), (BookList{make_book("001", "", "", "", 0, 10)}));
 }
 
 // ============================================================
 // buy_book
 // ============================================================
 
-TEST_F(BookManagerTest, BuyDeductsStockAndPrintsTotalPrice) {
+TEST_F(BookManagerTest, BuyDeductsStockAndReturnsTotalPriceWithoutStdout) {
     login_employee();
 
     create_book("001", "Book", "Author", "key", 1250, 10);
@@ -845,9 +869,11 @@ TEST_F(BookManagerTest, BuyDeductsStockAndPrintsTotalPrice) {
     // Customers can buy without selecting a book.
     ASSERT_FALSE(session_context_->curr_isbn().has_value());
 
-    EXPECT_EQ(buy("001", 3), "37.50\n");
+    Money total{0};
+    EXPECT_EQ(capture_output([&] { total = buy("001", 3); }), "");
+    EXPECT_EQ(total, Money{3750});
 
-    const std::string expected = "001\tBook\tAuthor\tkey\t12.50\t7\n";
+    const BookList expected{make_book("001", "Book", "Author", "key", 1250, 7)};
 
     EXPECT_EQ(show_by_isbn("001"), expected);
     EXPECT_EQ(show_by_name("Book"), expected);
@@ -862,9 +888,9 @@ TEST_F(BookManagerTest, BuyEntireStockIsAllowed) {
 
     create_book("001", "Book", "Author", "key", 1000, 5);
 
-    EXPECT_EQ(buy("001", 5), "50.00\n");
+    EXPECT_EQ(buy("001", 5), Money{5000});
 
-    EXPECT_EQ(show_by_isbn("001"), "001\tBook\tAuthor\tkey\t10.00\t0\n");
+    EXPECT_EQ(show_by_isbn("001"), (BookList{make_book("001", "Book", "Author", "key", 1000, 0)}));
 }
 
 TEST_F(BookManagerTest, BuyMissingBookFailsWithoutOutput) {
@@ -875,8 +901,8 @@ TEST_F(BookManagerTest, BuyMissingBookFailsWithoutOutput) {
               }),
               "");
 
-    EXPECT_EQ(show_by_isbn("missing"), "\n");
-    EXPECT_EQ(show_all(), "\n");
+    EXPECT_TRUE(show_by_isbn("missing").empty());
+    EXPECT_TRUE(show_all().empty());
 }
 
 TEST_F(BookManagerTest, BuyInsufficientStockFailsWithoutSideEffects) {
@@ -884,7 +910,7 @@ TEST_F(BookManagerTest, BuyInsufficientStockFailsWithoutSideEffects) {
 
     create_book("001", "Book", "Author", "key", 1000, 5);
 
-    const std::string expected = "001\tBook\tAuthor\tkey\t10.00\t5\n";
+    const BookList expected{make_book("001", "Book", "Author", "key", 1000, 5)};
 
     EXPECT_EQ(capture_output(
                   [&] { EXPECT_THROW(book_manager_->buy_book(Isbn("001"), 6), BookStoreError); }),
@@ -909,7 +935,7 @@ TEST_F(BookManagerTest, BuyFromEmptyStockFails) {
                   [&] { EXPECT_THROW(book_manager_->buy_book(Isbn("001"), 1), BookStoreError); }),
               "");
 
-    EXPECT_EQ(show_by_isbn("001"), "001\tBook\tAuthor\tkey\t10.00\t0\n");
+    EXPECT_EQ(show_by_isbn("001"), (BookList{make_book("001", "Book", "Author", "key", 1000, 0)}));
 }
 
 TEST_F(BookManagerTest, BuyZeroPriceBookIsAllowed) {
@@ -917,9 +943,9 @@ TEST_F(BookManagerTest, BuyZeroPriceBookIsAllowed) {
 
     create_book("001", "FreeBook", "Author", "key", 0, 5);
 
-    EXPECT_EQ(buy("001", 2), "0.00\n");
+    EXPECT_EQ(buy("001", 2), Money{0});
 
-    EXPECT_EQ(show_by_isbn("001"), "001\tFreeBook\tAuthor\tkey\t0.00\t3\n");
+    EXPECT_EQ(show_by_isbn("001"), (BookList{make_book("001", "FreeBook", "Author", "key", 0, 3)}));
 }
 
 TEST_F(BookManagerTest, BuyLargeTotalPrice) {
@@ -928,9 +954,10 @@ TEST_F(BookManagerTest, BuyLargeTotalPrice) {
     // Total price in cents exceeds the 32-bit integer range.
     create_book("001", "Expensive", "Author", "key", Money{1000000000LL}, 10);
 
-    EXPECT_EQ(buy("001", 5), "50000000.00\n");
+    EXPECT_EQ(buy("001", 5), Money{5000000000LL});
 
-    EXPECT_EQ(show_by_isbn("001"), "001\tExpensive\tAuthor\tkey\t10000000.00\t5\n");
+    EXPECT_EQ(show_by_isbn("001"),
+              (BookList{make_book("001", "Expensive", "Author", "key", Money{1000000000LL}, 5)}));
 }
 
 TEST_F(BookManagerTest, BuyPreservesCurrentSelection) {
@@ -941,13 +968,14 @@ TEST_F(BookManagerTest, BuyPreservesCurrentSelection) {
 
     ASSERT_EQ(session_context_->curr_isbn(), Isbn("002"));
 
-    EXPECT_EQ(buy("001", 1), "10.00\n");
+    EXPECT_EQ(buy("001", 1), Money{1000});
 
     EXPECT_EQ(session_context_->curr_isbn(), Isbn("002"));
 
-    EXPECT_EQ(show_by_isbn("001"), "001\tFirst\tAuthor\tkey\t10.00\t4\n");
+    EXPECT_EQ(show_by_isbn("001"), (BookList{make_book("001", "First", "Author", "key", 1000, 4)}));
 
-    EXPECT_EQ(show_by_isbn("002"), "002\tSecond\tAuthor\tkey\t20.00\t5\n");
+    EXPECT_EQ(show_by_isbn("002"),
+              (BookList{make_book("002", "Second", "Author", "key", 2000, 5)}));
 }
 
 TEST_F(BookManagerTest, BuyMultipleTimes) {
@@ -955,11 +983,11 @@ TEST_F(BookManagerTest, BuyMultipleTimes) {
 
     create_book("001", "Book", "Author", "key", 125, 10);
 
-    EXPECT_EQ(buy("001", 3), "3.75\n");
-    EXPECT_EQ(buy("001", 2), "2.50\n");
-    EXPECT_EQ(buy("001", 5), "6.25\n");
+    EXPECT_EQ(buy("001", 3), Money{375});
+    EXPECT_EQ(buy("001", 2), Money{250});
+    EXPECT_EQ(buy("001", 5), Money{625});
 
-    EXPECT_EQ(show_by_isbn("001"), "001\tBook\tAuthor\tkey\t1.25\t0\n");
+    EXPECT_EQ(show_by_isbn("001"), (BookList{make_book("001", "Book", "Author", "key", 125, 0)}));
 
     EXPECT_THROW(book_manager_->buy_book(Isbn("001"), 1), BookStoreError);
 }
@@ -971,7 +999,9 @@ TEST_F(BookManagerTest, BuyMultipleTimes) {
 TEST_F(BookManagerTest, ShowEmptyDatabase) {
     login_customer();
 
-    EXPECT_EQ(show_all(), "\n");
+    BookList books{};
+    EXPECT_EQ(capture_output([&] { books = show_all(); }), "");
+    EXPECT_TRUE(books.empty());
 }
 
 TEST_F(BookManagerTest, ShowAllBooksSortedByIsbn) {
@@ -982,10 +1012,14 @@ TEST_F(BookManagerTest, ShowAllBooksSortedByIsbn) {
     create_book("1", "First", "Author", "key");
 
     // ISBN ordering is lexicographical, not numerical.
-    EXPECT_EQ(show_all(),
-              "1\tFirst\tAuthor\tkey\t10.00\t0\n"
-              "10\tTenth\tAuthor\tkey\t10.00\t0\n"
-              "2\tSecond\tAuthor\tkey\t10.00\t0\n");
+    BookList books{};
+    EXPECT_EQ(capture_output([&] { books = show_all(); }), "");
+    EXPECT_EQ(books,
+              (BookList{
+                  make_book("1", "First", "Author", "key", 1000, 0),
+                  make_book("10", "Tenth", "Author", "key", 1000, 0),
+                  make_book("2", "Second", "Author", "key", 1000, 0),
+              }));
 }
 
 TEST_F(BookManagerTest, ShowByIsbnUsesExactMatch) {
@@ -994,11 +1028,13 @@ TEST_F(BookManagerTest, ShowByIsbnUsesExactMatch) {
     create_book("001");
     create_book("0010");
 
-    EXPECT_EQ(show_by_isbn("001"), "001\tBook\tAuthor\tkeyword\t10.00\t0\n");
+    EXPECT_EQ(show_by_isbn("001"),
+              (BookList{make_book("001", "Book", "Author", "keyword", 1000, 0)}));
 
-    EXPECT_EQ(show_by_isbn("0010"), "0010\tBook\tAuthor\tkeyword\t10.00\t0\n");
+    EXPECT_EQ(show_by_isbn("0010"),
+              (BookList{make_book("0010", "Book", "Author", "keyword", 1000, 0)}));
 
-    EXPECT_EQ(show_by_isbn("00"), "\n");
+    EXPECT_TRUE(show_by_isbn("00").empty());
 }
 
 TEST_F(BookManagerTest, ShowBySecondaryIndexesSortedByIsbn) {
@@ -1010,9 +1046,11 @@ TEST_F(BookManagerTest, ShowBySecondaryIndexesSortedByIsbn) {
 
     create_book("004", "Other", "OtherAuthor", "other");
 
-    const std::string expected = "001\tShared\tAuthor\tkey|a\t10.00\t0\n"
-                                 "002\tShared\tAuthor\tkey|b\t10.00\t0\n"
-                                 "003\tShared\tAuthor\tkey|c\t10.00\t0\n";
+    const BookList expected{
+        make_book("001", "Shared", "Author", "key|a", 1000, 0),
+        make_book("002", "Shared", "Author", "key|b", 1000, 0),
+        make_book("003", "Shared", "Author", "key|c", 1000, 0),
+    };
 
     EXPECT_EQ(show_by_name("Shared"), expected);
     EXPECT_EQ(show_by_author("Author"), expected);
@@ -1024,31 +1062,34 @@ TEST_F(BookManagerTest, ShowSecondaryIndexesUseExactMatch) {
 
     create_book("001", "BookName", "AuthorName", "cpp|programming");
 
-    const std::string expected = "001\tBookName\tAuthorName\tcpp|programming\t10.00\t0\n";
+    const BookList expected{make_book("001", "BookName", "AuthorName", "cpp|programming", 1000, 0)};
 
-    EXPECT_EQ(show_by_name("Book"), "\n");
+    EXPECT_TRUE(show_by_name("Book").empty());
     EXPECT_EQ(show_by_name("BookName"), expected);
 
-    EXPECT_EQ(show_by_author("Author"), "\n");
+    EXPECT_TRUE(show_by_author("Author").empty());
     EXPECT_EQ(show_by_author("AuthorName"), expected);
 
-    EXPECT_EQ(show_by_keyword("cp"), "\n");
+    EXPECT_TRUE(show_by_keyword("cp").empty());
     EXPECT_EQ(show_by_keyword("cpp"), expected);
     EXPECT_EQ(show_by_keyword("programming"), expected);
 }
 
-TEST_F(BookManagerTest, ShowNoMatchingResultPrintsOneNewline) {
+TEST_F(BookManagerTest, ShowNoMatchingResultReturnsEmptyVectorWithoutStdout) {
     login_employee();
 
     create_book("001");
 
-    EXPECT_EQ(show_by_isbn("missing"), "\n");
-    EXPECT_EQ(show_by_name("missing"), "\n");
-    EXPECT_EQ(show_by_author("missing"), "\n");
-    EXPECT_EQ(show_by_keyword("missing"), "\n");
+    EXPECT_EQ(capture_output([&] {
+                  EXPECT_TRUE(show_by_isbn("missing").empty());
+                  EXPECT_TRUE(show_by_name("missing").empty());
+                  EXPECT_TRUE(show_by_author("missing").empty());
+                  EXPECT_TRUE(show_by_keyword("missing").empty());
+              }),
+              "");
 }
 
-TEST_F(BookManagerTest, ShowFormatsMoneyWithTwoDecimalPlaces) {
+TEST_F(BookManagerTest, ShowPreservesExactCentPrices) {
     login_employee();
 
     create_book("001", "Book", "Author", "key", 0);
@@ -1058,11 +1099,13 @@ TEST_F(BookManagerTest, ShowFormatsMoneyWithTwoDecimalPlaces) {
     create_book("005", "Book", "Author", "key", 12345);
 
     EXPECT_EQ(show_all(),
-              "001\tBook\tAuthor\tkey\t0.00\t0\n"
-              "002\tBook\tAuthor\tkey\t0.01\t0\n"
-              "003\tBook\tAuthor\tkey\t0.10\t0\n"
-              "004\tBook\tAuthor\tkey\t1.00\t0\n"
-              "005\tBook\tAuthor\tkey\t123.45\t0\n");
+              (BookList{
+                  make_book("001", "Book", "Author", "key", 0, 0),
+                  make_book("002", "Book", "Author", "key", 1, 0),
+                  make_book("003", "Book", "Author", "key", 10, 0),
+                  make_book("004", "Book", "Author", "key", 100, 0),
+                  make_book("005", "Book", "Author", "key", 12345, 0),
+              }));
 }
 
 TEST_F(BookManagerTest, ShowPreservesEmptyFields) {
@@ -1078,9 +1121,11 @@ TEST_F(BookManagerTest, ShowPreservesEmptyFields) {
     book_manager_->modify(std::nullopt, std::nullopt, Author("Author"), std::nullopt, std::nullopt);
 
     EXPECT_EQ(show_all(),
-              "001\t\t\t\t0.00\t0\n"
-              "002\tBook\t\t\t0.00\t0\n"
-              "003\t\tAuthor\t\t0.00\t0\n");
+              (BookList{
+                  make_book("001"),
+                  make_book("002", "Book"),
+                  make_book("003", "", "Author"),
+              }));
 }
 
 TEST_F(BookManagerTest, ShowDoesNotChangeCurrentSelection) {
@@ -1115,7 +1160,7 @@ TEST_F(BookManagerTest, BookAndIndexesPersistAcrossRestart) {
 
     book_manager_->import(5, Money{1000});
 
-    EXPECT_EQ(buy("002", 3), "37.50\n");
+    EXPECT_EQ(buy("002", 3), Money{3750});
 
     reset_runtime();
 
@@ -1128,23 +1173,23 @@ TEST_F(BookManagerTest, BookAndIndexesPersistAcrossRestart) {
 
     EXPECT_FALSE(session_context_->curr_isbn().has_value());
 
-    const std::string expected = "002\tNew\tNewAuthor\tb|a\t12.50\t12\n";
+    const BookList expected{make_book("002", "New", "NewAuthor", "b|a", 1250, 12)};
 
     // Verify persisted primary database.
     EXPECT_EQ(show_all(), expected);
-    EXPECT_EQ(show_by_isbn("001"), "\n");
+    EXPECT_TRUE(show_by_isbn("001").empty());
     EXPECT_EQ(show_by_isbn("002"), expected);
 
     // Verify persisted name index.
-    EXPECT_EQ(show_by_name("Old"), "\n");
+    EXPECT_TRUE(show_by_name("Old").empty());
     EXPECT_EQ(show_by_name("New"), expected);
 
     // Verify persisted author index.
-    EXPECT_EQ(show_by_author("OldAuthor"), "\n");
+    EXPECT_TRUE(show_by_author("OldAuthor").empty());
     EXPECT_EQ(show_by_author("NewAuthor"), expected);
 
     // Verify persisted keyword index.
-    EXPECT_EQ(show_by_keyword("old"), "\n");
+    EXPECT_TRUE(show_by_keyword("old").empty());
     EXPECT_EQ(show_by_keyword("a"), expected);
     EXPECT_EQ(show_by_keyword("b"), expected);
 
@@ -1155,7 +1200,8 @@ TEST_F(BookManagerTest, BookAndIndexesPersistAcrossRestart) {
 
     book_manager_->import(3, Money{100});
 
-    EXPECT_EQ(show_by_isbn("002"), "002\tNew\tNewAuthor\tb|a\t12.50\t15\n");
+    EXPECT_EQ(show_by_isbn("002"),
+              (BookList{make_book("002", "New", "NewAuthor", "b|a", 1250, 15)}));
 }
 
 TEST_F(BookManagerTest, FailedModifyRemainsAtomicAcrossRestart) {
@@ -1175,19 +1221,19 @@ TEST_F(BookManagerTest, FailedModifyRemainsAtomicAcrossRestart) {
 
     login_employee();
 
-    const std::string first = "001\tFirst\tAuthor\ta\t10.00\t10\n";
+    const BookInfo first = make_book("001", "First", "Author", "a", 1000, 10);
 
-    const std::string second = "002\tSecond\tAuthor\tb\t20.00\t5\n";
+    const BookInfo second = make_book("002", "Second", "Author", "b", 2000, 5);
 
-    EXPECT_EQ(show_all(), first + second);
+    EXPECT_EQ(show_all(), (BookList{first, second}));
 
-    EXPECT_EQ(show_by_name("First"), first);
-    EXPECT_EQ(show_by_name("Second"), second);
-    EXPECT_EQ(show_by_author("Author"), first + second);
-    EXPECT_EQ(show_by_keyword("a"), first);
-    EXPECT_EQ(show_by_keyword("b"), second);
+    EXPECT_EQ(show_by_name("First"), (BookList{first}));
+    EXPECT_EQ(show_by_name("Second"), (BookList{second}));
+    EXPECT_EQ(show_by_author("Author"), (BookList{first, second}));
+    EXPECT_EQ(show_by_keyword("a"), (BookList{first}));
+    EXPECT_EQ(show_by_keyword("b"), (BookList{second}));
 
-    EXPECT_EQ(show_by_name("New"), "\n");
-    EXPECT_EQ(show_by_author("NewAuthor"), "\n");
-    EXPECT_EQ(show_by_keyword("new"), "\n");
+    EXPECT_TRUE(show_by_name("New").empty());
+    EXPECT_TRUE(show_by_author("NewAuthor").empty());
+    EXPECT_TRUE(show_by_keyword("new").empty());
 }

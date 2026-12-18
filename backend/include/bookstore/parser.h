@@ -2,6 +2,7 @@
 #include "bookstore/types.h"
 #include <cstddef>
 #include <cstdint>
+#include <iostream>
 #include <optional>
 #include <string_view>
 
@@ -10,35 +11,36 @@ namespace bookstore {
 class AccountManager;
 class BookManager;
 class LogManager;
-class SessionContext;
 
 /**
  * @brief Command-line parser and dispatcher for the bookstore system
  *
- * Reads user commands from standard input, validates lexical syntax, dispatches
- * operations to the core manager components, and formats CLI output.
+ * Reads user commands from an input stream, validates lexical syntax, dispatches
+ * operations to the core manager components, and formats CLI output to an output stream.
  */
 class Parser {
 private:
     AccountManager& account_manager_;
     BookManager& book_manager_;
     LogManager& log_manager_;
-
-    SessionContext& session_context_;
+    std::istream& in_;
+    std::ostream& out_;
 
 public:
     /**
-     * @brief Construct a Parser bound to the core bookstore subsystems
+     * @brief Construct a Parser bound to the core bookstore subsystems and I/O streams
      *
      * @param account_manager Reference to the account management subsystem
      * @param book_manager Reference to the book management subsystem
      * @param log_manager Reference to the logging and finance subsystem
-     * @param session_context Reference to the active login session stack
+     * @param in Input stream to read commands from (defaults to std::cin)
+     * @param out Output stream to write CLI results to (defaults to std::cout)
      */
     Parser(AccountManager& account_manager,
            BookManager& book_manager,
            LogManager& log_manager,
-           SessionContext& session_context);
+           std::istream& in = std::cin,
+           std::ostream& out = std::cout);
 
     /**
      * @brief Map a command keyword token to its corresponding Command enum value

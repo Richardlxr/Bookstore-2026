@@ -72,13 +72,11 @@ protected:
     std::unique_ptr<bookstore::LogManager> log_manager_;
     std::unique_ptr<bookstore::AccountManager> account_manager_;
     std::unique_ptr<bookstore::BookManager> book_manager_;
-    std::unique_ptr<bookstore::Parser> parser_;
 
     /**
      * @brief Destroy and recreate all runtime components while preserving disk files
      */
     void reset_runtime() {
-        parser_.reset();
         book_manager_.reset();
         account_manager_.reset();
         log_manager_.reset();
@@ -98,22 +96,17 @@ protected:
                                                                  keyword_index_path_,
                                                                  *session_context_,
                                                                  *log_manager_);
-
-        parser_ = std::make_unique<bookstore::Parser>(
-            *account_manager_, *book_manager_, *log_manager_, *session_context_);
     }
 
     /**
-     * @brief Feed a CLI command script into Parser::parse_input() and return exact stdout
+     * @brief Feed a CLI command script into Parser via injected streams and return exact output
      */
     std::string run_cli(std::string_view script) {
         std::istringstream input{std::string(script)};
         std::ostringstream output{};
 
-        {
-            StdioRedirectGuard guard(input, output);
-            parser_->parse_input();
-        }
+        bookstore::Parser parser(*account_manager_, *book_manager_, *log_manager_, input, output);
+        parser.parse_input();
 
         return output.str();
     }
@@ -154,7 +147,6 @@ protected:
     }
 
     void TearDown() override {
-        parser_.reset();
         book_manager_.reset();
         account_manager_.reset();
         log_manager_.reset();
@@ -542,4 +534,57 @@ TEST_F(BookstoreWorkflowIntegrationTest, MultiRestartPersistenceAndFileCountLimi
 
     // Verify hard specification limit: runtime data files must not exceed 20.
     EXPECT_LE(count_runtime_files(), 20U);
+}
+
+// ==================== CLI Formatting & Stream Injection ====================
+
+TEST_F(BookstoreWorkflowIntegrationTest, CliFormattingAndStreamInjection) {
+    // Verify injected streams receive all formatted CLI output without writing to std::cout.
+    std::istringstream dummy_cin{};
+    std::ostringstream captured_cout{};
+    std::string injected_output{};
+
+    {
+        StdioRedirectGuard guard(dummy_cin, captured_cout);
+        injected_output =
+            run_cli("su root sjtu\n"
+                    "show\n"
+                    "show -ISBN=missing\n"
+                    "select 001\n"
+                    "select 002\n"
+                    "modify -name=\"Book\" -price=0.01\n"
+                    "select 003\n"
+                    "modify -author=\"Author\" -price=0.10\n"
+                    "select 004\n"
+                    "modify -name=\"Dollar\" -price=1.00\n"
+                    "select 005\n"
+                    "modify -name=\"Full\" -author=\"Auth\" -keyword=\"k1|k2\" -price=123.45\n"
+                    "import 2 10.00\n"
+                    "show\n"
+                    "buy 005 2\n"
+                    "buy 005 1\n");
+    }
+
+    EXPECT_EQ(captured_cout.str(), "");
+    EXPECT_EQ(injected_output,
+              "\n"
+              "\n"
+              "001\t\t\t\t0.00\t0\n"
+              "002\tBook\t\t\t0.01\t0\n"
+              "003\t\tAuthor\t\t0.10\t0\n"
+              "004\tDollar\t\t\t1.00\t0\n"
+              "005\tFull\tAuth\tk1|k2\t123.45\t2\n"
+              "246.90\n"
+              "Invalid\n");
+
+    // Verify default constructor arguments bind to std::cin and std::cout.
+    std::istringstream default_in("show -ISBN=005\n");
+    std::ostringstream default_out{};
+    {
+        StdioRedirectGuard guard(default_in, default_out);
+        bookstore::Parser default_parser(*account_manager_, *book_manager_, *log_manager_);
+        default_parser.parse_input();
+    }
+
+    EXPECT_EQ(default_out.str(), "005\tFull\tAuth\tk1|k2\t123.45\t0\n");
 }

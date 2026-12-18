@@ -1,7 +1,6 @@
 #include "bookstore/book_manager.h"
 #include "bookstore/session_context.h"
 #include <algorithm>
-#include <iostream>
 
 namespace bookstore {
 
@@ -18,23 +17,23 @@ BookManager::BookManager(const std::string& logic_path,
       name_index_(name_index_logic_path), author_index_(author_index_logic_path),
       keyword_index_(keyword_index_logic_path) {}
 
-void BookManager::show_book(const std::optional<Isbn>& isbn,
-                            const std::optional<BookName>& book_name,
-                            const std::optional<Author>& author,
-                            const std::optional<Keyword>& keyword) {
+std::vector<BookInfo> BookManager::show_book(const std::optional<Isbn>& isbn,
+                                             const std::optional<BookName>& book_name,
+                                             const std::optional<Author>& author,
+                                             const std::optional<Keyword>& keyword) {
     session_context_.require_privilege(Privilege::CUSTOMER);
+
+    std::vector<BookInfo> result{};
 
     if (!isbn.has_value() && !book_name.has_value() && !author.has_value() &&
         !keyword.has_value()) {
         if (book_db_.size() == 0) {
-            std::cout << '\n';
-            return;
+            return result;
         }
-        for (auto it : book_db_) {
-            std::optional<Isbn> _isbn = it.key;
-            show_book(_isbn, std::nullopt, std::nullopt, std::nullopt);
+        for (const auto& entry : book_db_) {
+            result.push_back(entry.value);
         }
-        return;
+        return result;
     }
 
     std::vector<Isbn> found_isbn{};
@@ -62,25 +61,20 @@ void BookManager::show_book(const std::optional<Isbn>& isbn,
         found_isbn.begin(), found_isbn.end(), [](const Isbn& a, const Isbn& b) { return a < b; });
 
     if (found_isbn.empty()) {
-        std::cout << '\n';
-        return;
+        return result;
     }
 
     for (const auto& it : found_isbn) {
         auto book_vec = book_db_.find(it);
-        if (book_vec.empty()) {
-            std::cout << '\n';
-        } else {
-            auto& book = book_vec[0];
-
-            std::cout << book.isbn << '\t' << book.name << '\t' << book.author << '\t'
-                      << book.keywords << '\t' << format_money(book.price) << '\t' << book.stock
-                      << '\n';
+        if (!book_vec.empty()) {
+            result.push_back(book_vec[0]);
         }
     }
+
+    return result;
 }
 
-void BookManager::buy_book(const Isbn& isbn, std::uint64_t quantity) {
+Money BookManager::buy_book(const Isbn& isbn, std::uint64_t quantity) {
     session_context_.require_privilege(Privilege::CUSTOMER);
     auto it = book_db_.find(isbn);
     if (it.empty()) {
@@ -100,9 +94,9 @@ void BookManager::buy_book(const Isbn& isbn, std::uint64_t quantity) {
 
     Money total_price = quantity * new_info.price;
 
-    std::cout << format_money(total_price) << '\n';
-
     book_db_.modify({isbn, it[0]}, {isbn, new_info});
+
+    return total_price;
 }
 
 void BookManager::select_book(const Isbn& isbn) {
