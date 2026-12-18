@@ -8,7 +8,7 @@
 
 ## 当前焦点（In Progress）
 
-- **CLI 入口组装与 `LogManager` 实现（冲刺 209/209 E2E 全通）**：`SessionContext`、`AccountManager`、`BookManager` 与 `Parser`（账户/图书命令）已全部落地，全量 **113 / 113** 单元测试与集成测试在本地 Debug + ASan/UBSan 及 Linux GCC CI 全绿；当前仅差补全 [cli/main.cpp](../backend/cli/main.cpp) 入口装配即可验证 181/209 非财务公开测例，并补全 `LogManager`（`Summary`、财务持久化与 `show finance` / `report` / `log`）冲刺全部 209/209 公开 E2E。
+- **CLI 入口组装与 `LogManager` 实现（冲刺 209/209 E2E 全通）**：`SessionContext`、`AccountManager`、`BookManager` 与 `Parser`（账户/图书命令）已全部落地并完成 CLI I/O 解耦（`BookManager` 返回结构化值、`Parser` 支持流注入并收口 CLI 格式化），全量 **114 / 114** 单元测试与集成测试在本地 Debug + ASan/UBSan 全绿；当前仅差补全 [cli/main.cpp](../backend/cli/main.cpp) 入口装配即可验证 181/209 非财务公开测例，并补全 `LogManager`（`Summary`、财务持久化与 `show finance` / `report` / `log`）冲刺全部 209/209 公开 E2E。
 - **文档全面对齐上游与代码基线**：已同步 fork 上游 `ACMClassCourse-2026/Bookstore-2026`（`2026-12-14` `ca97ffb`）金额输入校验规范至 [标准要求.md](./标准要求.md)，同步升级 [需求分析文档.md](./需求分析文档.md)（`v1.2`）与 [总体设计文档.md](./总体设计文档.md)（`v1.3` + 更新 `总体设计图.drawio` 及导出 SVG），并清理过时草稿文档。
 - **备战 `2026-12-19` 前置作业验收**：外存存储引擎（`FileManager` / `BlockList` / `DataBase`）已通过 18/18 单元测试并经过全链路集成测试验证，待正式评测。
 
@@ -23,7 +23,7 @@
 | `2026-12-09` | 对齐《标准要求文档》，启动《总体设计文档》 | ✅ 已对齐 | 已同步 [标准要求.md](./标准要求.md)（含 `12.14` 上游金额格式更新）与 [bonus.md](./bonus.md)，[需求分析文档.md](./需求分析文档.md) 升级至 `v1.2`；209 个公开测试点本地解压至 `testcases/`（已 gitignore） |
 | `2026-12-15` | 中期检查（总体设计文档 + 主体构思） | ✅ 已完成 | [总体设计文档.md](./总体设计文档.md) 已持续同步至 `v1.3` 并与当前代码契约对齐，核心账户/图书/解析模块均已落地过测 |
 | `2026-12-19` | 通过前置作业评测（外存块状链表） | 🟢 实现与单测就绪 | `FileManager` / `BlockList` / `DataBase` 均已完成（含 `size()` 与 `Iterator`）并通过 18/18 单元测试，待正式前置评测验收 |
-| `2026-12-31` | 通过主评测（公开 + 非公开）及 Bonus 交付 | 🚧 进行中 | 非日志全链路集成测试已通过（**113/113**）；待完成 `cli/main.cpp` 与 `LogManager` 后跑全量 E2E；Bonus 目标：Electron GUI (`5.5`) + Cache (`1.5`) + UTF-8 校验 (`1.5`) + Validator (`1.5`) |
+| `2026-12-31` | 通过主评测（公开 + 非公开）及 Bonus 交付 | 🚧 进行中 | 非日志全链路集成测试已通过（**114/114**）；待完成 `cli/main.cpp` 与 `LogManager` 后跑全量 E2E；Bonus 目标：Electron GUI (`5.5`) + Cache (`1.5`) + UTF-8 校验 (`1.5`) + Validator (`1.5`) |
 | `2027-01-02` | Code Review | ⏳ 待开始 | 保持原子提交、统一风格与 `< 5 MiB` 仓库体积（当前 `.git` 约 `0.75 MiB`） |
 
 ---
@@ -59,9 +59,10 @@
   - 完成 `SessionContext`（嵌套登录栈、逐层选书隔离与 `update_isbn` 联动）与 `AccountManager`（`root/sjtu/{7}` 初始化、`su`/`logout`/`register_account`/`change_password`/`user_add`/`delete_account`），补充 `session_context_test.cpp`（4 项）、`account_manager_test.cpp`（6 项）及 `account_session_test.cpp`（3 项集成测试）；
   - 完成 `BookManager`（`show_book`/`buy_book`/`select_book`/`modify`/`import` 与主表 + 三条辅助索引维护）及 `book_manager_test.cpp`（50 项单元测试），并在 `types.h` 中统一区分 `Keyword`（单关键词）与 `Keywords`（`|` 拼接串）及补齐 `split_keywords`、`format_money`、`FixedStr::operator<<`；
   - 完成 `Parser` 账户与图书命令全链路接入，新增非日志全栈集成测试 `bookstore_workflow_test.cpp`（6 项场景，含跨重启持久化与文件数 `<= 20` 检查），全量 **113 / 113** 测试在本地 Debug + ASan/UBSan 与 Linux GCC CI 全绿（修复 `book_manager.cpp` `<algorithm>` 头文件可移植性）。
-- **上游规范同步与文档基线对齐清理（`2026-12-18`）**
+- **上游规范同步、文档基线对齐与 CLI I/O 解耦重构（`2026-12-18`）**
   - 同步 fork 上游 `ACMClassCourse-2026/Bookstore-2026`（`2026-12-14` `ca97ffb`）金额输入校验澄清至 [标准要求.md](./标准要求.md)；
-  - 升级 [需求分析文档.md](./需求分析文档.md) 至 `v1.2`，升级 [总体设计文档.md](./总体设计文档.md) 至 `v1.3` 并同步更新 [总体设计图.drawio](./总体设计图.drawio) 与导出 SVG，消除旧文档与代码间的命名/接口漂移；清理过时的总体设计草稿笔记与残留 `.drawio.bkp` 备份。
+  - 升级 [需求分析文档.md](./需求分析文档.md) 至 `v1.2`，升级 [总体设计文档.md](./总体设计文档.md) 至 `v1.4` 并同步更新 [总体设计图.drawio](./总体设计图.drawio) 与导出 SVG，清理过时的总体设计草稿笔记与残留 `.drawio.bkp` 备份；
+  - 完成 `BookManager` / `Parser` CLI I/O 解耦重构：`BookManager::show_book` 返回 `std::vector<BookInfo>`、`buy_book` 返回 `Money` 并移除 `<iostream>` 依赖；`Parser` 注入 `std::istream&`/`std::ostream&`（默认 `std::cin`/`std::cout`）、移除未使用的 `SessionContext&` 并收口全部 CLI 格式化输出，更新单测与集成测试至 **114 / 114** 全通。
 
 ---
 
@@ -87,4 +88,4 @@
 | `2026-12-12` | 使用 draw.io 重构总体设计文档 4 张 SVG 图表（升级至 `v1.2`）；实现 `types.h` 全部核心领域类型与 `FixedStr<N>` 并补齐 9 项单测（全量 **27/27** 通过） |
 | `2026-12-15` | 完成 `bookstore::validator`（`validator.{h,cpp}`）全量字段校验与整数/定点数金额解析，新增 `validator_test.cpp` 17 项单测（全量 **44/44** 通过） |
 | `2026-12-16` – `2026-12-17` | 完成 `SessionContext`、`AccountManager`、`BookManager` 与 `Parser`（账户/图书命令）实现；统一 `Keyword`/`Keywords` 命名与显式 `{}` 初始化；补齐 50 项 `BookManagerTest`、10 项会话/账户单测及 9 项集成测试（全量 **113/113** 通过），修复 Linux GCC `<algorithm>` 头文件使 CI 全绿 |
-| `2026-12-18` | 同步上游 `标准要求.md`（`ca97ffb` 金额输入格式澄清）；升级 SRS 至 `v1.2`、HLD 至 `v1.3` 并同步更新 draw.io/SVG 架构类图；清理过时总体设计草稿与 `.drawio.bkp` 备份 |
+| `2026-12-18` | 同步上游 `标准要求.md`（`ca97ffb` 金额输入格式澄清）；升级 SRS 至 `v1.2`、HLD 至 `v1.4` 并更新 draw.io/SVG 架构类图；完成 `BookManager`/`Parser` CLI I/O 解耦与流注入重构，全量测试更新至 **114/114** 通过 |
