@@ -81,7 +81,7 @@ public:
      * @param min_privilege Minimum privilege level required for the operation
      * @throws bookstore::BookStoreError if current privilege is lower than min_privilege
      */
-    void require_privilige(const Privilege min_privilege);
+    void require_privilege(const Privilege min_privilege);
 
     void log_in(const UserId& user_id, const Privilege privilege);
 

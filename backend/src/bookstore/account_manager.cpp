@@ -76,7 +76,7 @@ void AccountManager::register_account(const UserId& user_id,
 void AccountManager::change_password(const UserId& user_id,
                                      const Password& new_passwd,
                                      const std::optional<Password>& curr_passwd) {
-    session_context_.require_privilige(Privilege::CUSTOMER);
+    session_context_.require_privilege(Privilege::CUSTOMER);
     const auto account = account_db_.find(user_id);
 
     if (account.empty() || account.size() > 1) {

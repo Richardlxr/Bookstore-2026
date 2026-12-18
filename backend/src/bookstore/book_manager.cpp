@@ -22,7 +22,7 @@ void BookManager::show_book(const std::optional<Isbn>& isbn,
                             const std::optional<BookName>& book_name,
                             const std::optional<Author>& author,
                             const std::optional<Keyword>& keyword) {
-    session_context_.require_privilige(Privilege::CUSTOMER);
+    session_context_.require_privilege(Privilege::CUSTOMER);
 
     if (!isbn.has_value() && !book_name.has_value() && !author.has_value() &&
         !keyword.has_value()) {
@@ -81,7 +81,7 @@ void BookManager::show_book(const std::optional<Isbn>& isbn,
 }
 
 void BookManager::buy_book(const Isbn& isbn, std::uint64_t quantity) {
-    session_context_.require_privilige(Privilege::CUSTOMER);
+    session_context_.require_privilege(Privilege::CUSTOMER);
     auto it = book_db_.find(isbn);
     if (it.empty()) {
         throw BookStoreError("Book doesn't exist");
@@ -106,7 +106,7 @@ void BookManager::buy_book(const Isbn& isbn, std::uint64_t quantity) {
 }
 
 void BookManager::select_book(const Isbn& isbn) {
-    session_context_.require_privilige(Privilege::EMPLOYEE);
+    session_context_.require_privilege(Privilege::EMPLOYEE);
     auto it = book_db_.find(isbn);
     if (it.empty()) {
         BookInfo book_info{};
@@ -125,7 +125,7 @@ void BookManager::modify(const std::optional<Isbn>& isbn,
                          const std::optional<Author>& author,
                          const std::optional<Keywords>& keywords,
                          std::optional<Money> price) {
-    session_context_.require_privilige(Privilege::EMPLOYEE);
+    session_context_.require_privilege(Privilege::EMPLOYEE);
 
     auto curr_selected = session_context_.curr_isbn();
 
@@ -217,7 +217,7 @@ void BookManager::modify(const std::optional<Isbn>& isbn,
 }
 
 void BookManager::import(std::uint64_t quantity, const Money& total_cost) {
-    session_context_.require_privilige(Privilege::EMPLOYEE);
+    session_context_.require_privilege(Privilege::EMPLOYEE);
     auto curr_selected = session_context_.curr_isbn();
     if (!curr_selected.has_value()) {
         throw BookStoreError("No book selected");

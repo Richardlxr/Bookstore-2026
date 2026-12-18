@@ -199,53 +199,53 @@ TEST_F(SessionContextTest, SelectAndUpdateIsbn) {
 
 TEST_F(SessionContextTest, RequirePrivilege) {
     // GUEST
-    EXPECT_NO_THROW(session_context_.require_privilige(Privilege::GUEST));
+    EXPECT_NO_THROW(session_context_.require_privilege(Privilege::GUEST));
 
-    EXPECT_THROW(session_context_.require_privilige(Privilege::CUSTOMER), BookStoreError);
-    EXPECT_THROW(session_context_.require_privilige(Privilege::EMPLOYEE), BookStoreError);
-    EXPECT_THROW(session_context_.require_privilige(Privilege::ADMIN), BookStoreError);
+    EXPECT_THROW(session_context_.require_privilege(Privilege::CUSTOMER), BookStoreError);
+    EXPECT_THROW(session_context_.require_privilege(Privilege::EMPLOYEE), BookStoreError);
+    EXPECT_THROW(session_context_.require_privilege(Privilege::ADMIN), BookStoreError);
 
     // CUSTOMER
     session_context_.log_in(UserId("alice"), Privilege::CUSTOMER);
 
-    EXPECT_NO_THROW(session_context_.require_privilige(Privilege::GUEST));
-    EXPECT_NO_THROW(session_context_.require_privilige(Privilege::CUSTOMER));
+    EXPECT_NO_THROW(session_context_.require_privilege(Privilege::GUEST));
+    EXPECT_NO_THROW(session_context_.require_privilege(Privilege::CUSTOMER));
 
-    EXPECT_THROW(session_context_.require_privilige(Privilege::EMPLOYEE), BookStoreError);
-    EXPECT_THROW(session_context_.require_privilige(Privilege::ADMIN), BookStoreError);
+    EXPECT_THROW(session_context_.require_privilege(Privilege::EMPLOYEE), BookStoreError);
+    EXPECT_THROW(session_context_.require_privilege(Privilege::ADMIN), BookStoreError);
 
     // EMPLOYEE
     session_context_.log_in(UserId("bob"), Privilege::EMPLOYEE);
 
-    EXPECT_NO_THROW(session_context_.require_privilige(Privilege::GUEST));
-    EXPECT_NO_THROW(session_context_.require_privilige(Privilege::CUSTOMER));
-    EXPECT_NO_THROW(session_context_.require_privilige(Privilege::EMPLOYEE));
+    EXPECT_NO_THROW(session_context_.require_privilege(Privilege::GUEST));
+    EXPECT_NO_THROW(session_context_.require_privilege(Privilege::CUSTOMER));
+    EXPECT_NO_THROW(session_context_.require_privilege(Privilege::EMPLOYEE));
 
-    EXPECT_THROW(session_context_.require_privilige(Privilege::ADMIN), BookStoreError);
+    EXPECT_THROW(session_context_.require_privilege(Privilege::ADMIN), BookStoreError);
 
     // ADMIN
     session_context_.log_in(UserId("root"), Privilege::ADMIN);
 
-    EXPECT_NO_THROW(session_context_.require_privilige(Privilege::GUEST));
-    EXPECT_NO_THROW(session_context_.require_privilige(Privilege::CUSTOMER));
-    EXPECT_NO_THROW(session_context_.require_privilige(Privilege::EMPLOYEE));
-    EXPECT_NO_THROW(session_context_.require_privilige(Privilege::ADMIN));
+    EXPECT_NO_THROW(session_context_.require_privilege(Privilege::GUEST));
+    EXPECT_NO_THROW(session_context_.require_privilege(Privilege::CUSTOMER));
+    EXPECT_NO_THROW(session_context_.require_privilege(Privilege::EMPLOYEE));
+    EXPECT_NO_THROW(session_context_.require_privilege(Privilege::ADMIN));
 
     // 退出 ADMIN，验证权限恢复
     session_context_.pop_session();
 
-    EXPECT_NO_THROW(session_context_.require_privilige(Privilege::EMPLOYEE));
-    EXPECT_THROW(session_context_.require_privilige(Privilege::ADMIN), BookStoreError);
+    EXPECT_NO_THROW(session_context_.require_privilege(Privilege::EMPLOYEE));
+    EXPECT_THROW(session_context_.require_privilege(Privilege::ADMIN), BookStoreError);
 
     // 退出 EMPLOYEE
     session_context_.pop_session();
 
-    EXPECT_NO_THROW(session_context_.require_privilige(Privilege::CUSTOMER));
-    EXPECT_THROW(session_context_.require_privilige(Privilege::EMPLOYEE), BookStoreError);
+    EXPECT_NO_THROW(session_context_.require_privilege(Privilege::CUSTOMER));
+    EXPECT_THROW(session_context_.require_privilege(Privilege::EMPLOYEE), BookStoreError);
 
     // 恢复 GUEST
     session_context_.pop_session();
 
-    EXPECT_NO_THROW(session_context_.require_privilige(Privilege::GUEST));
-    EXPECT_THROW(session_context_.require_privilige(Privilege::CUSTOMER), BookStoreError);
+    EXPECT_NO_THROW(session_context_.require_privilege(Privilege::GUEST));
+    EXPECT_THROW(session_context_.require_privilege(Privilege::CUSTOMER), BookStoreError);
 }

@@ -54,7 +54,7 @@ void SessionContext::update_isbn(const Isbn& old_isbn, const Isbn& new_isbn) {
     }
 }
 
-void SessionContext::require_privilige(const Privilege min_privilege) {
+void SessionContext::require_privilege(const Privilege min_privilege) {
     if (curr_privilege() < min_privilege) {
         throw BookStoreError("Privilege too low!");
     }
