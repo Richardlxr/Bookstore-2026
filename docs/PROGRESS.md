@@ -8,9 +8,9 @@
 
 ## 当前焦点（In Progress）
 
-- **全量 209 / 209 公开 E2E 全通，准备 OJ 首次提交评测**：`BlockList::Iterator` 双向自减、`BookManager`/`LogManager` 单逻辑路径前缀收敛、`cli/main.cpp` 入口装配以及 `LogManager` 财务记录与 `show finance` 查询已全部贯通；本地 **120 / 120** 单元与集成测试全绿，全部 **209 / 209 公开 E2E 测试点（100 / 100 分）** 在 `dev`（Debug + ASan/UBSan，35.08s）与 `release`（优化构建，最慢单点 ~438 ms）下均一次通过，运行期实际生成 **12 个文件**（`≤ 20`）。
-- **文档与仓库卫生同步**：[总体设计文档.md](./总体设计文档.md) 已同步升级至 `v1.5` 对齐当前物理文件命名、构造签名、`FinanceLog`/`FinanceDatabase` 与测试规模；已清理工作区残留运行期数据文件，准备原子化提交并推送至 GitHub 供 OJ 拉取评测。
-- **下一阶段收尾**：完成 OJ 公开/非公开评测后，补齐 `LogManager` 行为日志与 🎗️ 人工展示指令（`report finance`、`report employee`、`log`）、`LogManagerTest` 单元测试与财务集成测试，并推进 Bonus。
+- **OJ 评测全绿，进入日志系统完整设计与实现阶段**：仓库提交至 OJ 后全部评测点已全绿通过；本地 **120 / 120** 单元与集成测试及 **209 / 209 公开 E2E 测试点（100 / 100 分）** 均通过（运行期 12 个文件 `≤ 20`）。
+- **代码卫生与注释同步**：清理冗余头文件与默认拷贝声明、显式化 `buy_book` 乘数类型转换，并补全同步存储与业务层头文件 Doxygen 注释。
+- **下一阶段路线**：① 设计并实现完整日志系统（`D4` 行为日志与 `report finance`/`report employee`/`log` 🎗️ 指令及 `LogManagerTest`）→ ② 设计与实现前后端分离 GUI 前端（同步梳理前后端交互逻辑）→ ③ 推进其余 Bonus（Cache / UTF-8 / Validator）。
 
 ---
 
@@ -22,8 +22,8 @@
 | `2026-12-08` | **需求分析文档检查** | ✅ 已完成 | `v0.1` 按期基线化并完成检查 |
 | `2026-12-09` | 对齐《标准要求文档》，启动《总体设计文档》 | ✅ 已对齐 | 已同步 [标准要求.md](./标准要求.md)（含 `12.14` 上游金额格式更新）与 [bonus.md](./bonus.md)，[需求分析文档.md](./需求分析文档.md) 升级至 `v1.2`；209 个公开测试点本地解压至 `testcases/`（已 gitignore） |
 | `2026-12-15` | 中期检查（总体设计文档 + 主体构思） | ✅ 已完成 | [总体设计文档.md](./总体设计文档.md) 已持续同步至 `v1.5` 并与当前代码契约对齐，核心主体均已落地过测 |
-| `2026-12-19` | 通过前置作业评测（外存块状链表） | 🟢 实现与单测就绪 | `FileManager` / `BlockList` / `DataBase` 均已完成（含 `size()` 与双向 `Iterator`）并通过 24/24 单元测试与 209/209 E2E 验证，待正式前置评测验收 |
-| `2026-12-31` | 通过主评测（公开 + 非公开）及 Bonus 交付 | 🟢 公开 E2E 100/100，准备 OJ 评测 | 单元+集成 **120/120** 全绿、公开 E2E **209/209（100/100）** 全通（运行期 12 文件 `≤ 20`）；待提交 OJ 验收，随后补齐 🎗️ 展示指令、`LogManagerTest` 及 Bonus（Electron GUI `5.5` + Cache `1.5` + UTF-8 `1.5` + Validator `1.5`） |
+| `2026-12-19` | 通过前置作业评测（外存块状链表） | ✅ 已完成 | `FileManager` / `BlockList` / `DataBase` 均已完成（含 `size()` 与双向 `Iterator`），通过 24/24 单元测试及 OJ 全绿验证 |
+| `2026-12-31` | 通过主评测（公开 + 非公开）及 Bonus 交付 | 🟢 OJ 主评测全绿，推进 Log 与 Bonus | 单元+集成 **120/120**、公开 E2E **209/209（100/100）** 与 OJ 评测全绿（运行期 12 文件 `≤ 20`）；接下来完成完整日志系统（🎗️ 展示指令与 `LogManagerTest`）及 Bonus（Electron GUI `5.5` + Cache `1.5` + UTF-8 `1.5` + Validator `1.5`） |
 | `2027-01-02` | Code Review | ⏳ 待开始 | 保持原子提交、统一风格与 `< 5 MiB` 仓库体积（当前克隆总大小约 `2.3 MiB`） |
 
 ---
@@ -74,9 +74,9 @@
 
 ## 下一步 TODO（Next Up）
 
-1. **[P0 / 当前]** 提交 GitHub 仓库链接至 OJ 验证公开与非公开自动评测（含前置作业验收）。
-2. **[P1 / 主体收尾]** 补齐 `LogManager` 行为日志（`record_operation`）与 🎗️ 人工展示指令（`report finance`、`report employee`、`log`），补充 `LogManagerTest` 单元测试、财务/日志集成测试并刷新 `总体设计图.drawio` 类图；可选优化 `backend/test/e2e/run_tests` 按组注册 CTest 用例。
-3. **[P2 / Bonus]** 推进 Cache（1.5）→ UTF-8 中文输入验证（1.5）→ Validator（1.5）→ Server + Electron GUI 前端（5.5）。
+1. **[P0 / 当前]** 设计并实现完整日志系统：`D4` 行为日志（`record_operation`）与 🎗️ 人工展示指令（`report finance`、`report employee`、`log`），补充 `LogManagerTest` 单元测试、财务/日志集成测试并刷新 `总体设计文档.md` 与 `总体设计图.drawio`。
+2. **[P1 / GUI 前端 Bonus]** 推进前后端分离 GUI 前端设计、OpenAPI 契约与实现（5.5 pts），配套《系统安装手册》《用户手册》。
+3. **[P2 / 其余 Bonus]** 推进 Cache（1.5）→ UTF-8 中文输入验证（1.5）→ Validator（1.5），冲刺 10.0 / 10.0 pts；可选优化 `backend/test/e2e/run_tests` 按组注册 CTest 用例。
 
 ---
 
@@ -95,4 +95,4 @@
 | `2026-12-15` | 完成 `bookstore::validator`（`validator.{h,cpp}`）全量字段校验与整数/定点数金额解析，新增 `validator_test.cpp` 17 项单测（全量 **44/44** 通过） |
 | `2026-12-16` – `2026-12-17` | 完成 `SessionContext`、`AccountManager`、`BookManager` 与 `Parser`（账户/图书命令）实现；统一 `Keyword`/`Keywords` 命名与显式 `{}` 初始化；补齐 50 项 `BookManagerTest`、10 项会话/账户单测及 9 项集成测试（全量 **113/113** 通过），修复 Linux GCC `<algorithm>` 头文件使 CI 全绿 |
 | `2026-12-18` | 同步上游 `标准要求.md`（`ca97ffb` 金额输入格式澄清）；升级 SRS 至 `v1.2`、HLD 至 `v1.4` 并更新 draw.io/SVG 架构类图；完成 `BookManager`/`Parser` CLI I/O 解耦与流注入重构，全量测试更新至 **114/114** 通过 |
-| `2026-12-19` | 完成 `BlockList::Iterator::operator--` 及 6 项单测；收敛 `BookManager`/`LogManager` 单逻辑路径前缀；完成 `cli/main.cpp` 装配与 `LogManager` 财务全链路；注册 CTest E2E，实现 **120/120** 单元/集成测试与 **209/209（100/100）** 公开 E2E 在 Debug+ASan 与 Release 下全通；同步 HLD 至 `v1.5` 并准备 OJ 评测 |
+| `2026-12-19` | 完成 `BlockList::Iterator::operator--` 及 6 项单测；收敛 `BookManager`/`LogManager` 单逻辑路径前缀；完成 `cli/main.cpp` 装配与 `LogManager` 财务全链路；注册 CTest E2E，实现 **120/120** 单元/集成测试与 **209/209（100/100）** 公开 E2E 全通；提交 OJ 评测全绿，并同步 HLD `v1.5`、头文件 Doxygen 注释与代码卫生 |
