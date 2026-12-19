@@ -430,6 +430,40 @@ BlockList<KEY, VALUE, CAPACITY>::Iterator::operator++(int) {
 }
 
 template <class KEY, class VALUE, std::size_t CAPACITY>
+typename BlockList<KEY, VALUE, CAPACITY>::Iterator&
+BlockList<KEY, VALUE, CAPACITY>::Iterator::operator--() {
+    if (owner_ == nullptr || (block_index_ == 0 && data_index_ == 0)) {
+        throw bookstore::BookStoreError("Invalid Iterator");
+    }
+
+    if (data_index_ > 0) {
+        --data_index_;
+    } else {
+        const std::size_t next_block_index = block_index_ - 1;
+
+        if (next_block_index >= 0) {
+            load_block(next_block_index);
+        }
+
+        block_index_ = next_block_index;
+        const MetaData& next_meta = owner_->metadata_[next_block_index];
+        data_index_ = next_meta.size - 1;
+    }
+
+    return *this;
+}
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
+typename BlockList<KEY, VALUE, CAPACITY>::Iterator
+BlockList<KEY, VALUE, CAPACITY>::Iterator::operator--(int) {
+    Iterator ret = *this;
+
+    --(*this);
+
+    return ret;
+}
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
 bool BlockList<KEY, VALUE, CAPACITY>::Iterator::operator==(const Iterator& other) const noexcept {
     return owner_ == other.owner_ && block_index_ == other.block_index_ &&
            data_index_ == other.data_index_;

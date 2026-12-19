@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 #include <ios>
 #include <string>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -864,4 +865,324 @@ TEST_F(BlockListTest, Iterator) {
     EXPECT_NE(it1, it2);
     EXPECT_EQ(3, it1->value);
     EXPECT_EQ(1, it2->value);
+}
+
+TEST_F(BlockListTest, IteratorDecrementEmptyAndNull) {
+    using List = database::BlockList<char[61], int, 4>;
+
+    // Default-constructed (null) iterator cannot be decremented
+    List::Iterator null_it;
+    EXPECT_THROW(--null_it, bookstore::BookStoreError);
+    EXPECT_THROW(null_it--, bookstore::BookStoreError);
+    EXPECT_EQ(null_it, List::Iterator{});
+
+    // Empty BlockList: begin() == end(), neither can be decremented
+    List test_blocklist(metadata_path_, data_path_);
+    auto begin_it = test_blocklist.begin();
+    auto end_it = test_blocklist.end();
+
+    ASSERT_EQ(begin_it, end_it);
+
+    EXPECT_THROW(--begin_it, bookstore::BookStoreError);
+    EXPECT_THROW(begin_it--, bookstore::BookStoreError);
+    EXPECT_EQ(begin_it, test_blocklist.end());
+
+    EXPECT_THROW(--end_it, bookstore::BookStoreError);
+    EXPECT_THROW(end_it--, bookstore::BookStoreError);
+    EXPECT_EQ(end_it, test_blocklist.end());
+
+    // Emptied BlockList after insert and erase must behave identically
+    const Data<char[61], int> entry_a("a", 1);
+    const Data<char[61], int> entry_b("b", 2);
+    test_blocklist.insert(entry_a);
+    test_blocklist.insert(entry_b);
+    test_blocklist.erase(entry_a);
+    test_blocklist.erase(entry_b);
+
+    ASSERT_EQ(0u, test_blocklist.size());
+    auto cleared_end = test_blocklist.end();
+    ASSERT_EQ(test_blocklist.begin(), cleared_end);
+    EXPECT_THROW(--cleared_end, bookstore::BookStoreError);
+    EXPECT_THROW(cleared_end--, bookstore::BookStoreError);
+    EXPECT_EQ(cleared_end, test_blocklist.end());
+}
+
+TEST_F(BlockListTest, IteratorDecrementSingleElement) {
+    database::BlockList<char[61], int, 4> test_blocklist(metadata_path_, data_path_);
+    test_blocklist.insert(Data<char[61], int>("d", 4));
+
+    // Prefix decrement from end() lands on the sole element
+    auto it = test_blocklist.end();
+    auto& ref = --it;
+
+    EXPECT_EQ(&ref, &it);
+    ASSERT_EQ(it, test_blocklist.begin());
+    EXPECT_STREQ("d", (*it).key);
+    EXPECT_EQ(4, (*it).value);
+    EXPECT_STREQ("d", it->key);
+    EXPECT_EQ(4, it->value);
+
+    // Decrementing begin() throws and preserves the valid iterator position
+    EXPECT_THROW(--it, bookstore::BookStoreError);
+    EXPECT_EQ(it, test_blocklist.begin());
+    EXPECT_STREQ("d", it->key);
+    EXPECT_EQ(4, it->value);
+
+    EXPECT_THROW(it--, bookstore::BookStoreError);
+    EXPECT_EQ(it, test_blocklist.begin());
+    EXPECT_STREQ("d", it->key);
+    EXPECT_EQ(4, it->value);
+
+    // Postfix decrement from end() returns previous end() copy and moves to begin()
+    auto it2 = test_blocklist.end();
+    auto old_it = it2--;
+
+    EXPECT_EQ(old_it, test_blocklist.end());
+    EXPECT_THROW(*old_it, bookstore::BookStoreError);
+    ASSERT_EQ(it2, test_blocklist.begin());
+    EXPECT_STREQ("d", it2->key);
+    EXPECT_EQ(4, it2->value);
+
+    // Forward to end() then back to begin()
+    ++it2;
+    EXPECT_EQ(it2, test_blocklist.end());
+    --it2;
+    ASSERT_EQ(it2, test_blocklist.begin());
+    EXPECT_STREQ("d", it2->key);
+    EXPECT_EQ(4, it2->value);
+}
+
+TEST_F(BlockListTest, IteratorDecrementPrefixAndPostfixAcrossBlocks) {
+    database::BlockList<char[61], int, 4> test_blocklist(metadata_path_, data_path_);
+
+    test_blocklist.insert(Data<char[61], int>("d", 4));
+    test_blocklist.insert(Data<char[61], int>("b", 3));
+    test_blocklist.insert(Data<char[61], int>("b", 2));
+    test_blocklist.insert(Data<char[61], int>("a", 1));
+
+    ASSERT_EQ(2, database::BlockListTestPeer::block_count(test_blocklist));
+    ASSERT_EQ(2, database::BlockListTestPeer::block_size(test_blocklist, 0));
+    ASSERT_EQ(2, database::BlockListTestPeer::block_size(test_blocklist, 1));
+
+    const auto begin = test_blocklist.begin();
+    const auto end = test_blocklist.end();
+
+    // Prefix decrement from end() to last element ("d", 4)
+    auto it = end;
+    auto& ref_last = --it;
+    EXPECT_EQ(&ref_last, &it);
+    ASSERT_NE(it, end);
+    EXPECT_STREQ("d", (*it).key);
+    EXPECT_EQ(4, (*it).value);
+
+    // Intra-block postfix decrement: ("d", 4) -> ("b", 3)
+    auto old_last = it--;
+    ASSERT_NE(old_last, end);
+    EXPECT_STREQ("d", old_last->key);
+    EXPECT_EQ(4, old_last->value);
+    ASSERT_NE(it, end);
+    EXPECT_STREQ("b", it->key);
+    EXPECT_EQ(3, it->value);
+
+    // Cross-block prefix decrement: ("b", 3) [block 1, idx 0] -> ("b", 2) [block 0, idx 1]
+    auto& ref_prev_block = --it;
+    EXPECT_EQ(&ref_prev_block, &it);
+    ASSERT_NE(it, end);
+    EXPECT_STREQ("b", it->key);
+    EXPECT_EQ(2, it->value);
+
+    // Intra-block postfix decrement: ("b", 2) -> ("a", 1) [begin]
+    auto old_mid = it--;
+    EXPECT_STREQ("b", old_mid->key);
+    EXPECT_EQ(2, old_mid->value);
+    ASSERT_EQ(it, begin);
+    EXPECT_STREQ("a", it->key);
+    EXPECT_EQ(1, it->value);
+
+    // Decrementing begin() throws and leaves iterator at begin()
+    EXPECT_THROW(--it, bookstore::BookStoreError);
+    EXPECT_EQ(it, begin);
+    EXPECT_STREQ("a", it->key);
+    EXPECT_EQ(1, it->value);
+
+    EXPECT_THROW(it--, bookstore::BookStoreError);
+    EXPECT_EQ(it, begin);
+    EXPECT_STREQ("a", it->key);
+    EXPECT_EQ(1, it->value);
+
+    // Cross-block postfix decrement explicitly checks returned snapshot across block reload
+    auto cross_it = begin;
+    ++cross_it;
+    ++cross_it;
+    ASSERT_STREQ("b", cross_it->key);
+    ASSERT_EQ(3, cross_it->value);
+
+    auto cross_old = cross_it--;
+    EXPECT_STREQ("b", cross_old->key);
+    EXPECT_EQ(3, cross_old->value);
+    EXPECT_STREQ("b", cross_it->key);
+    EXPECT_EQ(2, cross_it->value);
+
+    // Postfix decrement directly on multi-block end()
+    auto post_end = end;
+    auto old_end = post_end--;
+    EXPECT_EQ(old_end, end);
+    EXPECT_THROW(*old_end, bookstore::BookStoreError);
+    ASSERT_NE(post_end, end);
+    EXPECT_STREQ("d", post_end->key);
+    EXPECT_EQ(4, post_end->value);
+
+    // Chained prefix decrement across two steps: end() -> ("d", 4) -> ("b", 3)
+    auto chain_it = end;
+    auto& chain_ref = --(--chain_it);
+    EXPECT_EQ(&chain_ref, &chain_it);
+    EXPECT_STREQ("b", chain_it->key);
+    EXPECT_EQ(3, chain_it->value);
+
+    // Independence between two iterators during decrement
+    auto it1 = end;
+    --it1;
+    auto it2 = it1;
+    ASSERT_EQ(it1, it2);
+
+    --it1;
+    --it1;
+    EXPECT_NE(it1, it2);
+    EXPECT_STREQ("b", it1->key);
+    EXPECT_EQ(2, it1->value);
+    EXPECT_STREQ("d", it2->key);
+    EXPECT_EQ(4, it2->value);
+}
+
+TEST_F(BlockListTest, IteratorDecrementMultiBlockNonContiguousAndPersistence) {
+    const std::vector<int> initial_keys{5, 10, 15, 20, 25, 30, 35, 40};
+
+    {
+        database::BlockList<int, int, 4> test_blocklist(metadata_path_, data_path_);
+
+        // Insert in an order that splits logical block 0 after block 1 already exists,
+        // decoupling logical metadata order from physical file offsets.
+        test_blocklist.insert(Data<int, int>(10, 100));
+        test_blocklist.insert(Data<int, int>(20, 200));
+        test_blocklist.insert(Data<int, int>(30, 300));
+        test_blocklist.insert(Data<int, int>(40, 400));
+        test_blocklist.insert(Data<int, int>(5, 50));
+        test_blocklist.insert(Data<int, int>(15, 150));
+        test_blocklist.insert(Data<int, int>(25, 250));
+        test_blocklist.insert(Data<int, int>(35, 350));
+
+        ASSERT_GE(database::BlockListTestPeer::block_count(test_blocklist), 3u);
+
+        // Full reverse traversal from end() back to begin()
+        std::vector<int> reverse_keys;
+        auto it = test_blocklist.end();
+        while (it != test_blocklist.begin()) {
+            --it;
+            reverse_keys.push_back(it->key);
+            EXPECT_EQ(it->key * 10, it->value);
+        }
+
+        const std::vector<int> expected_reverse(initial_keys.rbegin(), initial_keys.rend());
+        EXPECT_EQ(expected_reverse, reverse_keys);
+
+        // Zig-zag ++ and -- across every adjacent step (including every block boundary)
+        auto step_it = test_blocklist.begin();
+        for (std::size_t i = 0; i + 1 < initial_keys.size(); ++i) {
+            ASSERT_EQ(initial_keys[i], step_it->key);
+
+            ++step_it;
+            ASSERT_NE(step_it, test_blocklist.end());
+            EXPECT_EQ(initial_keys[i + 1], step_it->key);
+
+            --step_it;
+            EXPECT_EQ(initial_keys[i], step_it->key);
+
+            ++step_it;
+            EXPECT_EQ(initial_keys[i + 1], step_it->key);
+        }
+
+        // Step onto end() and step back onto last element
+        ++step_it;
+        EXPECT_EQ(step_it, test_blocklist.end());
+        --step_it;
+        EXPECT_EQ(initial_keys.back(), step_it->key);
+
+        // Erase entries to trigger merges, then verify reverse traversal on remaining entries
+        test_blocklist.erase(Data<int, int>(15, 150));
+        test_blocklist.erase(Data<int, int>(20, 200));
+        test_blocklist.erase(Data<int, int>(25, 250));
+
+        const std::vector<int> expected_after_erase{40, 35, 30, 10, 5};
+        std::vector<int> actual_after_erase;
+        auto merge_it = test_blocklist.end();
+        while (merge_it != test_blocklist.begin()) {
+            --merge_it;
+            actual_after_erase.push_back(merge_it->key);
+            EXPECT_EQ(merge_it->key * 10, merge_it->value);
+        }
+        EXPECT_EQ(expected_after_erase, actual_after_erase);
+    }
+
+    // Reopen persisted BlockList and verify reverse traversal and begin() boundary
+    {
+        database::BlockList<int, int, 4> reopened(metadata_path_, data_path_);
+
+        const std::vector<int> expected_persisted_reverse{40, 35, 30, 10, 5};
+        std::vector<int> actual_persisted_reverse;
+        auto it = reopened.end();
+        while (it != reopened.begin()) {
+            --it;
+            actual_persisted_reverse.push_back(it->key);
+            EXPECT_EQ(it->key * 10, it->value);
+        }
+        EXPECT_EQ(expected_persisted_reverse, actual_persisted_reverse);
+        EXPECT_THROW(--it, bookstore::BookStoreError);
+        EXPECT_THROW(it--, bookstore::BookStoreError);
+    }
+}
+
+TEST_F(BlockListTest, IteratorDecrementSingleEntryBlocks) {
+    database::BlockList<int, int, 4> test_blocklist(metadata_path_, data_path_);
+
+    // Build blocks with both a single-entry middle block and a single-entry tail block
+    // under CAPACITY = 4 (where 3 + 1 exceeds MERGE_LIMIT = 3, preventing merges).
+    for (int key : {10, 20, 30, 40, 50, 60, 5, 70}) {
+        test_blocklist.insert(Data<int, int>(key, key * 10));
+    }
+    test_blocklist.erase(Data<int, int>(30, 300));
+
+    for (int key : {80, 90, 95, 75}) {
+        test_blocklist.insert(Data<int, int>(key, key * 10));
+    }
+    test_blocklist.erase(Data<int, int>(90, 900));
+
+    const std::vector<int> expected_reverse{95, 80, 75, 70, 60, 50, 40, 20, 10, 5};
+
+    // Prefix reverse traversal across size-1 tail and middle blocks
+    std::vector<int> prefix_keys;
+    auto it = test_blocklist.end();
+    while (it != test_blocklist.begin()) {
+        --it;
+        prefix_keys.push_back(it->key);
+        EXPECT_EQ(it->key * 10, it->value);
+    }
+    EXPECT_EQ(expected_reverse, prefix_keys);
+
+    // Postfix reverse traversal from end() back to begin()
+    std::vector<int> postfix_keys;
+    auto post_it = test_blocklist.end();
+    auto old_end = post_it--;
+    EXPECT_EQ(old_end, test_blocklist.end());
+
+    while (true) {
+        postfix_keys.push_back(post_it->key);
+        EXPECT_EQ(post_it->key * 10, post_it->value);
+        if (post_it == test_blocklist.begin()) {
+            break;
+        }
+        const int prev_key = post_it->key;
+        auto snapshot = post_it--;
+        EXPECT_EQ(prev_key, snapshot->key);
+    }
+    EXPECT_EQ(expected_reverse, postfix_keys);
 }

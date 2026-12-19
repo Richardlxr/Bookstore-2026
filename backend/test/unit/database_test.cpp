@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <gtest/gtest.h>
 #include <string>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -218,4 +219,33 @@ TEST_F(DataBaseTest, CreateParentDirectories) {
 
     EXPECT_TRUE(fs::is_regular_file(logic_db_path + ".metadata"));
     EXPECT_TRUE(fs::is_regular_file(logic_db_path + ".data"));
+}
+
+TEST_F(DataBaseTest, IteratorForwardAndBackwardSmoke) {
+    database::DataBase<char[61], int, 4> test_database(logic_db_path_);
+
+    auto empty_end = test_database.end();
+    EXPECT_THROW(--empty_end, bookstore::BookStoreError);
+
+    test_database.insert(database::Data<char[61], int>("d", 4));
+    test_database.insert(database::Data<char[61], int>("b", 3));
+    test_database.insert(database::Data<char[61], int>("b", 2));
+    test_database.insert(database::Data<char[61], int>("a", 1));
+
+    std::vector<int> forward_values;
+    for (auto it = test_database.begin(); it != test_database.end(); ++it) {
+        forward_values.push_back(it->value);
+    }
+    EXPECT_EQ((std::vector<int>{1, 2, 3, 4}), forward_values);
+
+    std::vector<int> backward_values;
+    auto it = test_database.end();
+    while (it != test_database.begin()) {
+        --it;
+        backward_values.push_back(it->value);
+    }
+    EXPECT_EQ((std::vector<int>{4, 3, 2, 1}), backward_values);
+
+    EXPECT_THROW(--it, bookstore::BookStoreError);
+    EXPECT_THROW(it--, bookstore::BookStoreError);
 }

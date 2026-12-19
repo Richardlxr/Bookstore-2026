@@ -301,6 +301,10 @@ public:
          */
         Iterator operator++(int);
 
+        Iterator& operator--();
+
+        Iterator operator--(int);
+
         /**
          * @brief Compare two iterators for equality
          *
