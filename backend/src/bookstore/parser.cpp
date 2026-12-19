@@ -5,12 +5,88 @@
 #include "bookstore/types.h"
 #include "bookstore/validator.h"
 #include "error/error.h"
+#include <algorithm>
+#include <iomanip>
 #include <iostream>
 #include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
+
 namespace bookstore {
+
+namespace {
+
+std::string_view privilege_to_string(Privilege privilege) {
+    switch (privilege) {
+        case Privilege::GUEST:
+            return "GUEST(0)";
+        case Privilege::CUSTOMER:
+            return "CUSTOMER(1)";
+        case Privilege::EMPLOYEE:
+            return "EMPLOYEE(3)";
+        case Privilege::ADMIN:
+            return "ADMIN(7)";
+    }
+    return "UNKNOWN";
+}
+
+std::string_view behavior_to_string(BehaviorType behavior) {
+    switch (behavior) {
+        case BehaviorType::SU:
+            return "SU";
+        case BehaviorType::LOGOUT:
+            return "LOGOUT";
+        case BehaviorType::REGISTER:
+            return "REGISTER";
+        case BehaviorType::PASSWD:
+            return "PASSWD";
+        case BehaviorType::USERADD:
+            return "USERADD";
+        case BehaviorType::DELETE:
+            return "DELETE";
+        case BehaviorType::SELECT:
+            return "SELECT";
+        case BehaviorType::MODIFY:
+            return "MODIFY";
+        case BehaviorType::IMPORT:
+            return "IMPORT";
+        case BehaviorType::BUY:
+            return "BUY";
+    }
+    return "UNKNOWN";
+}
+
+std::string format_operator(const UserId& operator_id) {
+    return operator_id.size() == 0 ? "<guest>" : std::string(operator_id.c_str());
+}
+
+std::string format_log_target(const Log& entry) {
+    if (entry.user_id.has_value() && entry.isbn.has_value()) {
+        return "user=" + std::string(entry.user_id->c_str()) +
+               ", isbn=" + std::string(entry.isbn->c_str());
+    }
+    if (entry.user_id.has_value()) {
+        return "user=" + std::string(entry.user_id->c_str());
+    }
+    if (entry.isbn.has_value()) {
+        return "isbn=" + std::string(entry.isbn->c_str());
+    }
+    return "-";
+}
+
+std::string format_signed_amount(bool is_income, Money money) {
+    return (is_income ? "+" : "-") + format_money(money);
+}
+
+std::string format_net_profit(Money net_profit) {
+    if (net_profit > 0) {
+        return "+" + format_money(net_profit);
+    }
+    return format_money(net_profit);
+}
+
+} // namespace
 
 Parser::Parser(AccountManager& account_manager,
                BookManager& book_manager,
@@ -436,17 +512,138 @@ void Parser::show_finance(std::optional<std::size_t> count) {
     auto ans = log_manager_.show_finance(count);
 
     if (ans.first == -1 && ans.second == -1) {
-        std::cout << '\n';
+        out_ << '\n';
         return;
     }
 
-    std::cout << "+ " << format_money(ans.first) << " - " << format_money(ans.second) << '\n';
+    out_ << "+ " << format_money(ans.first) << " - " << format_money(ans.second) << '\n';
 }
 
-void Parser::report_finance() {}
+void Parser::report_finance() {
+    const FinanceReport report = log_manager_.report_finance();
 
-void Parser::report_employee() {}
+    std::ostringstream buf{};
+    buf << "==================== Finance Report ====================\n"
+        << "Records      : " << report.total_record_count << '\n'
+        << "Total Income : + " << format_money(report.total_income) << '\n'
+        << "Total Cost   : - " << format_money(report.total_cost) << '\n'
+        << "Net Profit   : " << format_net_profit(report.net_profit) << '\n'
+        << "--------------------------------------------------------\n";
 
-void Parser::log() {}
+    if (report.finance_logs.empty()) {
+        buf << "(No financial transactions recorded)\n";
+    } else {
+        std::size_t id_w = 2;
+        std::size_t op_w = 8;
+        std::size_t isbn_w = 4;
+        std::size_t qty_w = 3;
+        std::size_t amt_w = 6;
+
+        for (const auto& entry : report.finance_logs) {
+            id_w = std::max(id_w, std::to_string(entry.id).size());
+            op_w = std::max(op_w, format_operator(entry.operator_id).size());
+            isbn_w = std::max(isbn_w, entry.isbn.size());
+            qty_w = std::max(qty_w, std::to_string(entry.quantity).size());
+            amt_w = std::max(amt_w, format_signed_amount(entry.is_income, entry.money).size());
+        }
+
+        buf << std::left << std::setw(static_cast<int>(id_w)) << "ID" << " | " << std::setw(6)
+            << "Type" << " | " << std::setw(static_cast<int>(op_w)) << "Operator" << " | "
+            << std::setw(static_cast<int>(isbn_w)) << "ISBN" << " | " << std::right
+            << std::setw(static_cast<int>(qty_w)) << "Qty" << " | "
+            << std::setw(static_cast<int>(amt_w)) << "Amount" << '\n';
+
+        for (const auto& entry : report.finance_logs) {
+            buf << std::left << std::setw(static_cast<int>(id_w)) << entry.id << " | "
+                << std::setw(6) << (entry.is_income ? "SALE" : "IMPORT") << " | "
+                << std::setw(static_cast<int>(op_w)) << format_operator(entry.operator_id) << " | "
+                << std::setw(static_cast<int>(isbn_w)) << entry.isbn << " | " << std::right
+                << std::setw(static_cast<int>(qty_w)) << entry.quantity << " | "
+                << std::setw(static_cast<int>(amt_w))
+                << format_signed_amount(entry.is_income, entry.money) << '\n';
+        }
+    }
+
+    buf << "========================================================\n";
+    out_ << buf.str();
+}
+
+void Parser::report_employee() {
+    const EmployeeReport report = log_manager_.report_employee();
+
+    std::ostringstream buf{};
+    buf << "=================== Employee Report ====================\n"
+        << "Employees        : " << report.employees.size() << '\n'
+        << "Total Operations : " << report.total_operation_count << '\n'
+        << "--------------------------------------------------------\n";
+
+    if (report.employees.empty()) {
+        buf << "(No employee operations recorded)\n";
+    } else {
+        for (const auto& employee : report.employees) {
+            buf << "[Employee: " << employee.operator_id
+                << " | Operations: " << employee.operation_count << "]\n";
+
+            for (const auto& op : employee.operations) {
+                buf << "  #" << std::left << std::setw(6) << op.log_id << ' ' << std::setw(8)
+                    << behavior_to_string(op.behavior_type) << ' ' << format_log_target(op) << '\n';
+            }
+        }
+    }
+
+    buf << "========================================================\n";
+    out_ << buf.str();
+}
+
+void Parser::log() {
+    const SystemLog system_log = log_manager_.show_log();
+
+    std::ostringstream buf{};
+    buf << "====================== System Log ======================\n"
+        << "[Operation Logs: " << system_log.operation_logs.size() << "]\n";
+
+    if (system_log.operation_logs.empty()) {
+        buf << "  (No operations recorded)\n";
+    } else {
+        std::size_t op_w = 8;
+        for (const auto& entry : system_log.operation_logs) {
+            op_w = std::max(op_w, format_operator(entry.operator_id).size());
+        }
+
+        for (const auto& entry : system_log.operation_logs) {
+            buf << "  #" << std::left << std::setw(6) << entry.log_id << ' '
+                << std::setw(static_cast<int>(op_w)) << format_operator(entry.operator_id) << ' '
+                << std::setw(11) << privilege_to_string(entry.operator_privilege) << ' '
+                << std::setw(8) << behavior_to_string(entry.behavior_type) << ' '
+                << format_log_target(entry) << '\n';
+        }
+    }
+
+    buf << "--------------------------------------------------------\n"
+        << "[Finance Logs: " << system_log.finance_logs.size() << "]\n";
+
+    if (system_log.finance_logs.empty()) {
+        buf << "  (No financial transactions recorded)\n";
+    } else {
+        std::size_t op_w = 8;
+        std::size_t isbn_w = 4;
+        for (const auto& entry : system_log.finance_logs) {
+            op_w = std::max(op_w, format_operator(entry.operator_id).size());
+            isbn_w = std::max(isbn_w, entry.isbn.size());
+        }
+
+        for (const auto& entry : system_log.finance_logs) {
+            buf << "  #" << std::left << std::setw(6) << entry.id << ' ' << std::setw(6)
+                << (entry.is_income ? "SALE" : "IMPORT") << ' ' << std::setw(static_cast<int>(op_w))
+                << format_operator(entry.operator_id)
+                << " isbn=" << std::setw(static_cast<int>(isbn_w)) << entry.isbn
+                << " qty=" << std::setw(6) << entry.quantity << ' '
+                << format_signed_amount(entry.is_income, entry.money) << '\n';
+        }
+    }
+
+    buf << "========================================================\n";
+    out_ << buf.str();
+}
 
 } // namespace bookstore
