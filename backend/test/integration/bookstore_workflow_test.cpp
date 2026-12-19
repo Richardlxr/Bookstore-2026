@@ -62,11 +62,7 @@ protected:
 
     std::string account_db_path_;
     std::string book_db_path_;
-    std::string name_index_path_;
-    std::string author_index_path_;
-    std::string keyword_index_path_;
-    std::string finance_db_path_;
-    std::string operation_db_path_;
+    std::string log_db_path_;
 
     std::unique_ptr<bookstore::SessionContext> session_context_;
     std::unique_ptr<bookstore::LogManager> log_manager_;
@@ -84,18 +80,13 @@ protected:
 
         session_context_ = std::make_unique<bookstore::SessionContext>();
 
-        log_manager_ = std::make_unique<bookstore::LogManager>(
-            finance_db_path_, operation_db_path_, *session_context_);
+        log_manager_ = std::make_unique<bookstore::LogManager>(log_db_path_, *session_context_);
 
         account_manager_ = std::make_unique<bookstore::AccountManager>(
             account_db_path_, *session_context_, *log_manager_);
 
-        book_manager_ = std::make_unique<bookstore::BookManager>(book_db_path_,
-                                                                 name_index_path_,
-                                                                 author_index_path_,
-                                                                 keyword_index_path_,
-                                                                 *session_context_,
-                                                                 *log_manager_);
+        book_manager_ = std::make_unique<bookstore::BookManager>(
+            book_db_path_, *session_context_, *log_manager_);
     }
 
     /**
@@ -137,11 +128,7 @@ protected:
 
         account_db_path_ = (test_dir_ / "accounts").string();
         book_db_path_ = (test_dir_ / "books").string();
-        name_index_path_ = (test_dir_ / "name_index").string();
-        author_index_path_ = (test_dir_ / "author_index").string();
-        keyword_index_path_ = (test_dir_ / "keyword_index").string();
-        finance_db_path_ = (test_dir_ / "finance").string();
-        operation_db_path_ = (test_dir_ / "operation").string();
+        log_db_path_ = (test_dir_ / "log").string();
 
         reset_runtime();
     }

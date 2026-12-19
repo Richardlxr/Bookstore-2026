@@ -23,8 +23,7 @@ class AccountSessionIntegrationTest : public ::testing::Test {
 protected:
     fs::path test_dir_;
     std::string account_db_path_;
-    std::string finance_db_path_;
-    std::string operation_db_path_;
+    std::string log_db_path_;
 
     std::unique_ptr<bookstore::SessionContext> session_context_;
     std::unique_ptr<bookstore::LogManager> log_manager_;
@@ -40,8 +39,7 @@ protected:
 
         session_context_ = std::make_unique<bookstore::SessionContext>();
 
-        log_manager_ = std::make_unique<bookstore::LogManager>(
-            finance_db_path_, operation_db_path_, *session_context_);
+        log_manager_ = std::make_unique<bookstore::LogManager>(log_db_path_, *session_context_);
 
         account_manager_ = std::make_unique<bookstore::AccountManager>(
             account_db_path_, *session_context_, *log_manager_);
@@ -59,8 +57,7 @@ protected:
         fs::create_directories(test_dir_);
 
         account_db_path_ = (test_dir_ / "accounts").string();
-        finance_db_path_ = (test_dir_ / "finance").string();
-        operation_db_path_ = (test_dir_ / "operation").string();
+        log_db_path_ = (test_dir_ / "log").string();
 
         reset_runtime();
     }

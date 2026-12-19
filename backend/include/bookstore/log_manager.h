@@ -2,9 +2,9 @@
 #include "bookstore/session_context.h"
 #include "bookstore/types.h"
 #include <cstddef>
-#include <optional>
 #include <ostream>
 #include <string>
+#include <vector>
 
 namespace bookstore {
 class SessionContext;
@@ -17,27 +17,27 @@ class SessionContext;
  */
 class LogManager {
 private:
+    std::string logic_path_;
     std::string finance_db_path_;
     std::string operation_db_path_;
 
     SessionContext& session_context_;
 
+    FinanceDatabase finance_db;
+
 public:
     /**
      * @brief Construct a LogManager backed by finance and operation log databases
      *
-     * @param finance_db_path Logical path prefix for the financial transaction database
-     * @param operation_db_path Logical path prefix for the system operation log database
+     * @param logic_path Base logical path prefix for the finance and operation log databases
      * @param session_context Reference to the active login session stack
      */
-    LogManager(const std::string& finance_db_path,
-               const std::string& operation_db_path,
-               SessionContext& session_context);
+    LogManager(const std::string& logic_path, SessionContext& session_context);
 
     /**
      * @brief Append a financial transaction record to the finance database
      */
-    void record_finance();
+    void record_finance(bool is_income, Money money);
 
     /**
      * @brief Append a system operation entry to the operation log database
@@ -51,7 +51,7 @@ public:
      * @return Aggregated financial summary, or std::nullopt when count is zero
      * @throws bookstore::BookStoreError if privilege check fails or count exceeds total transactions
      */
-    std::optional<Summary> show_finance(std::size_t count);
+    std::pair<Money, Money> show_finance(std::optional<std::size_t> count);
 
     /**
      * @brief Write a formatted financial report to the given output stream ({7})

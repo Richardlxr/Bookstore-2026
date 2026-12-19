@@ -311,7 +311,15 @@ struct Session {
 /**
  * @brief Aggregated financial summary returned by LogManager::show_finance
  */
-struct Summary {};
+struct FinanceLog {
+    std::size_t id;
+    Money money;
+    bool is_income;
+
+    auto operator<=>(const FinanceLog& other) const = default;
+};
+
+using FinanceDatabase = database::DataBase<std::size_t, FinanceLog>;
 
 // Compile-time checks
 
@@ -327,5 +335,6 @@ static_assert(std::is_trivially_copyable_v<AccountRecord>);
 static_assert(std::is_trivially_copyable_v<BookInfo>);
 static_assert(std::is_trivially_copyable_v<TransactionInfo>);
 static_assert(std::is_trivially_copyable_v<Log>);
+static_assert(std::is_trivially_copyable_v<FinanceLog>);
 
 } // namespace bookstore

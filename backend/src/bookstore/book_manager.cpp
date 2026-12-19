@@ -1,21 +1,19 @@
 #include "bookstore/book_manager.h"
+#include "bookstore/log_manager.h"
 #include "bookstore/session_context.h"
 #include <algorithm>
 
 namespace bookstore {
 
 BookManager::BookManager(const std::string& logic_path,
-                         const std::string& name_index_logic_path,
-                         const std::string& author_index_logic_path,
-                         const std::string& keyword_index_logic_path,
                          SessionContext& session_context,
                          LogManager& log_manager)
-    : book_info_logic_path_(logic_path), name_index_logic_path_(name_index_logic_path),
-      author_index_logic_path_(author_index_logic_path),
-      keyword_index_logic_path_(keyword_index_logic_path), book_db_(logic_path),
+    : book_info_logic_path_(logic_path), name_index_logic_path_(logic_path + "_name_index"),
+      author_index_logic_path_(logic_path + "_author_index"),
+      keyword_index_logic_path_(logic_path + "_keyword_index"), book_db_(logic_path),
       session_context_(session_context), log_manager_(log_manager),
-      name_index_(name_index_logic_path), author_index_(author_index_logic_path),
-      keyword_index_(keyword_index_logic_path) {}
+      name_index_(name_index_logic_path_), author_index_(author_index_logic_path_),
+      keyword_index_(keyword_index_logic_path_) {}
 
 std::vector<BookInfo> BookManager::show_book(const std::optional<Isbn>& isbn,
                                              const std::optional<BookName>& book_name,
@@ -95,6 +93,8 @@ Money BookManager::buy_book(const Isbn& isbn, std::uint64_t quantity) {
     Money total_price = quantity * new_info.price;
 
     book_db_.modify({isbn, it[0]}, {isbn, new_info});
+
+    log_manager_.record_finance(true, total_price);
 
     return total_price;
 }
@@ -231,6 +231,8 @@ void BookManager::import(std::uint64_t quantity, const Money& total_cost) {
     new_info.stock += quantity;
 
     book_db_.modify({old_info.isbn, old_info}, {old_info.isbn, new_info});
+
+    log_manager_.record_finance(false, total_cost);
 }
 
 } // namespace bookstore

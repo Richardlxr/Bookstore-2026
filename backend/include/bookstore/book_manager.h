@@ -35,17 +35,11 @@ public:
     /**
      * @brief Construct a BookManager backed by primary book storage and secondary indexes
      *
-     * @param logic_path Logical path prefix for the primary book database
-     * @param name_index_logic_path Logical path prefix for the book-name secondary index
-     * @param author_index_logic_path Logical path prefix for the author secondary index
-     * @param keyword_index_logic_path Logical path prefix for the keyword inverted index
+     * @param logic_path Base logical path prefix for the primary book database and derived secondary indexes
      * @param session_context Reference to the active login session stack
      * @param log_manager Reference to the logging and finance subsystem
      */
     BookManager(const std::string& logic_path,
-                const std::string& name_index_logic_path,
-                const std::string& author_index_logic_path,
-                const std::string& keyword_index_logic_path,
                 SessionContext& session_context,
                 LogManager& log_manager);
 

@@ -374,7 +374,7 @@ void Parser::logout() { account_manager_.logout(); }
 void Parser::tourist_register(const UserId& user_id,
                               const Password& passwd,
                               const UserName& user_name) {
-    account_manager_.register_account(user_id, passwd, user_id);
+    account_manager_.register_account(user_id, passwd, user_name);
 }
 
 void Parser::change_password(const UserId& user_id,
@@ -432,7 +432,16 @@ void Parser::import(uint64_t quantity, const Money& total_cost) {
 
 // ==================== Log & Finance Commands ====================
 
-void Parser::show_finance(std::optional<std::size_t> count) {}
+void Parser::show_finance(std::optional<std::size_t> count) {
+    auto ans = log_manager_.show_finance(count);
+
+    if (ans.first == -1 && ans.second == -1) {
+        std::cout << '\n';
+        return;
+    }
+
+    std::cout << "+ " << format_money(ans.first) << " - " << format_money(ans.second) << '\n';
+}
 
 void Parser::report_finance() {}
 
