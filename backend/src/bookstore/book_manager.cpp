@@ -74,33 +74,52 @@ std::vector<BookInfo> BookManager::show_book(const std::optional<Isbn>& isbn,
 
 Money BookManager::buy_book(const Isbn& isbn, std::uint64_t quantity) {
     session_context_.require_privilege(Privilege::CUSTOMER);
-    auto it = book_db_.find(isbn);
-    if (it.empty()) {
+
+    const auto user_id = session_context_.curr_user_id();
+
+    if (!user_id.has_value()) {
+        throw BookStoreError("Invalid login state");
+    }
+
+    const auto books = book_db_.find(isbn);
+
+    if (books.empty()) {
         throw BookStoreError("Book doesn't exist");
     }
 
-    if (it.size() > 1) {
-        throw BookStoreError("One isbn,multiple books.");
+    if (books.size() > 1) {
+        throw BookStoreError("Multiple books with the same ISBN");
     }
 
-    if (it[0].stock < quantity) {
+    const auto& old_info = books[0];
+
+    if (old_info.stock < quantity) {
         throw BookStoreError("Insufficient stock");
     }
 
-    BookInfo new_info = it[0];
+    BookInfo new_info = old_info;
     new_info.stock -= quantity;
 
-    Money total_price = static_cast<std::int64_t>(quantity) * new_info.price;
+    const Money total_price = static_cast<std::int64_t>(quantity) * old_info.price;
 
-    book_db_.modify({isbn, it[0]}, {isbn, new_info});
+    book_db_.modify({isbn, old_info}, {isbn, new_info});
 
-    log_manager_.record_finance(true, total_price);
+    log_manager_.record_finance(true, total_price, user_id.value(), isbn, quantity);
+    log_manager_.record_operation(
+        user_id.value(), session_context_.curr_privilege(), BehaviorType::BUY, std::nullopt, isbn);
 
     return total_price;
 }
 
 void BookManager::select_book(const Isbn& isbn) {
     session_context_.require_privilege(Privilege::EMPLOYEE);
+
+    const auto user_id = session_context_.curr_user_id();
+
+    if (!user_id.has_value()) {
+        throw BookStoreError("Invalid login state");
+    }
+
     auto it = book_db_.find(isbn);
     if (it.empty()) {
         BookInfo book_info{};
@@ -112,6 +131,12 @@ void BookManager::select_book(const Isbn& isbn) {
         throw BookStoreError("One isbn,multiple books,");
     }
     session_context_.select_book(isbn);
+
+    log_manager_.record_operation(user_id.value(),
+                                  session_context_.curr_privilege(),
+                                  BehaviorType::SELECT,
+                                  std::nullopt,
+                                  isbn);
 }
 
 void BookManager::modify(const std::optional<Isbn>& isbn,
@@ -120,6 +145,12 @@ void BookManager::modify(const std::optional<Isbn>& isbn,
                          const std::optional<Keywords>& keywords,
                          std::optional<Money> price) {
     session_context_.require_privilege(Privilege::EMPLOYEE);
+
+    const auto user_id = session_context_.curr_user_id();
+
+    if (!user_id.has_value()) {
+        throw BookStoreError("Invalid login state");
+    }
 
     auto curr_selected = session_context_.curr_isbn();
 
@@ -208,31 +239,50 @@ void BookManager::modify(const std::optional<Isbn>& isbn,
     if (isbn.has_value()) {
         session_context_.update_isbn(current_isbn, new_info.isbn);
     }
+
+    log_manager_.record_operation(user_id.value(),
+                                  session_context_.curr_privilege(),
+                                  BehaviorType::MODIFY,
+                                  std::nullopt,
+                                  new_info.isbn);
 }
 
 void BookManager::import(std::uint64_t quantity, const Money& total_cost) {
     session_context_.require_privilege(Privilege::EMPLOYEE);
-    auto curr_selected = session_context_.curr_isbn();
-    if (!curr_selected.has_value()) {
+
+    const auto user_id = session_context_.curr_user_id();
+    const auto isbn = session_context_.curr_isbn();
+
+    if (!user_id.has_value()) {
+        throw BookStoreError("Invalid login state");
+    }
+
+    if (!isbn.has_value()) {
         throw BookStoreError("No book selected");
     }
 
-    auto it = book_db_.find(curr_selected.value());
+    const auto books = book_db_.find(isbn.value());
 
-    if (it.empty()) {
+    if (books.empty()) {
         throw BookStoreError("Book doesn't exist");
     }
-    if (it.size() > 1) {
-        throw BookStoreError("One isbn,multiple books,");
+
+    if (books.size() > 1) {
+        throw BookStoreError("Multiple books with the same ISBN");
     }
 
-    auto& old_info = it[0];
-    BookInfo new_info = it[0];
+    const auto& old_info = books[0];
+    BookInfo new_info = old_info;
     new_info.stock += quantity;
 
-    book_db_.modify({old_info.isbn, old_info}, {old_info.isbn, new_info});
+    book_db_.modify({old_info.isbn, old_info}, {new_info.isbn, new_info});
 
-    log_manager_.record_finance(false, total_cost);
+    log_manager_.record_finance(false, total_cost, user_id.value(), isbn.value(), quantity);
+    log_manager_.record_operation(user_id.value(),
+                                  session_context_.curr_privilege(),
+                                  BehaviorType::IMPORT,
+                                  std::nullopt,
+                                  isbn.value());
 }
 
 } // namespace bookstore

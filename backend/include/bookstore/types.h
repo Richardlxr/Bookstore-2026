@@ -13,6 +13,7 @@
 #include <string_view>
 #include <type_traits>
 #include <unordered_map>
+#include <vector>
 
 namespace bookstore {
 
@@ -198,10 +199,14 @@ using Money = std::int64_t;
  * @return Formatted decimal string with two fractional digits (e.g., "12.34")
  */
 inline std::string format_money(std::int64_t cents) {
-    auto integer = cents / 100;
-    auto fraction = cents % 100;
+    const bool negative = cents < 0;
+    const std::uint64_t abs_cents = negative ? (static_cast<std::uint64_t>(-(cents + 1)) + 1U)
+                                             : static_cast<std::uint64_t>(cents);
+    const auto integer = abs_cents / 100U;
+    const auto fraction = abs_cents % 100U;
 
-    return std::to_string(integer) + "." + (fraction < 10 ? "0" : "") + std::to_string(fraction);
+    return (negative ? "-" : "") + std::to_string(integer) + "." + (fraction < 10U ? "0" : "") +
+           std::to_string(fraction);
 }
 // Account
 
@@ -249,39 +254,6 @@ using AuthorIndex = database::DataBase<Author, Isbn, 64>;
 
 using KeywordIndex = database::DataBase<Keyword, Isbn, 64>;
 
-// Transaction
-
-/**
- * @brief Direction of a financial transaction
- */
-enum class TransactionType : std::uint8_t {
-    PURCHASE,
-    SALE,
-};
-
-/**
- * @brief Persistent financial transaction record stored in TransactionDatabase
- */
-struct TransactionInfo {
-    std::uint64_t tx_id{0};
-
-    TransactionType transaction_type{TransactionType::PURCHASE};
-
-    Isbn book_isbn{};
-
-    std::uint64_t quantity{0};
-
-    Money total_amount{0};
-
-    UserId operator_id{};
-
-    bool operator==(const TransactionInfo&) const noexcept = default;
-
-    auto operator<=>(const TransactionInfo&) const noexcept = default;
-};
-
-using TransactionDatabase = database::DataBase<std::uint64_t, TransactionInfo>;
-
 // Log
 
 /**
@@ -320,14 +292,65 @@ struct Session {
  * @brief Persistent financial transaction record stored in FinanceDatabase
  */
 struct FinanceLog {
-    std::size_t id;
-    Money money;
-    bool is_income;
+    std::size_t id{0};
+    Money money{0};
+    bool is_income{false};
 
-    auto operator<=>(const FinanceLog& other) const = default;
+    UserId operator_id{};
+    Isbn isbn{};
+    std::uint64_t quantity{0};
+
+    bool operator==(const FinanceLog&) const noexcept = default;
+
+    auto operator<=>(const FinanceLog&) const noexcept = default;
 };
 
 using FinanceDatabase = database::DataBase<std::size_t, FinanceLog>;
+
+/**
+ * @brief Structured financial report derived from FinanceDatabase
+ */
+struct FinanceReport {
+    Money total_income{0};
+    Money total_cost{0};
+    Money net_profit{0};
+
+    std::uint64_t total_record_count{0};
+    std::vector<FinanceLog> finance_logs{};
+
+    bool operator==(const FinanceReport&) const noexcept = default;
+};
+
+/**
+ * @brief Aggregated activity log for a single employee grouped by operator_id
+ */
+struct EmployeeActivity {
+    UserId operator_id{};
+    std::uint64_t operation_count{0};
+    std::vector<Log> operations{};
+
+    bool operator==(const EmployeeActivity&) const noexcept = default;
+};
+
+/**
+ * @brief Structured employee activity report derived from LogDatabase
+ */
+struct EmployeeReport {
+    std::uint64_t total_operation_count{0};
+    std::vector<EmployeeActivity> employees{};
+
+    bool operator==(const EmployeeReport&) const noexcept = default;
+};
+
+/**
+ * @brief Full ordered system audit log spanning both LogDatabase and FinanceDatabase
+ */
+struct SystemLog {
+    std::vector<Log> operation_logs{};
+    std::vector<FinanceLog> finance_logs{};
+
+    bool operator==(const SystemLog&) const noexcept = default;
+};
 
 // Compile-time checks
 
@@ -341,7 +364,6 @@ static_assert(std::is_trivially_copyable_v<Keywords>);
 
 static_assert(std::is_trivially_copyable_v<AccountRecord>);
 static_assert(std::is_trivially_copyable_v<BookInfo>);
-static_assert(std::is_trivially_copyable_v<TransactionInfo>);
 static_assert(std::is_trivially_copyable_v<Log>);
 static_assert(std::is_trivially_copyable_v<FinanceLog>);
 

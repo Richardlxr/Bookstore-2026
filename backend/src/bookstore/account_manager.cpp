@@ -1,4 +1,5 @@
 #include "bookstore/account_manager.h"
+#include "bookstore/log_manager.h"
 #include "bookstore/session_context.h"
 #include "bookstore/types.h"
 #include "error/error.h"
@@ -31,11 +32,15 @@ void AccountManager::su(const UserId& user_id, std::optional<Password> password)
         throw BookStoreError("UserId doesn't exist");
     }
 
+    const UserId operator_id = session_context_.curr_user_id().value_or(UserId{});
+    const Privilege operator_privilege = session_context_.curr_privilege();
+
     if (!password.has_value()) {
-        if (account[0].privilege >= session_context_.curr_privilege()) {
+        if (account[0].privilege >= operator_privilege) {
             throw BookStoreError("Privilege too low");
         }
         session_context_.log_in(user_id, account[0].privilege);
+        log_manager_.record_operation(operator_id, operator_privilege, BehaviorType::SU, user_id);
         return;
     }
 
@@ -44,14 +49,17 @@ void AccountManager::su(const UserId& user_id, std::optional<Password> password)
     }
 
     session_context_.log_in(user_id, account[0].privilege);
+    log_manager_.record_operation(operator_id, operator_privilege, BehaviorType::SU, user_id);
 }
 
 void AccountManager::logout() {
-    try {
-        session_context_.pop_session();
-    } catch (BookStoreError& e) {
-        throw e;
-    }
+    const auto operator_id = session_context_.curr_user_id();
+    const Privilege operator_privilege = session_context_.curr_privilege();
+
+    session_context_.pop_session();
+
+    log_manager_.record_operation(
+        operator_id.value_or(UserId{}), operator_privilege, BehaviorType::LOGOUT);
 }
 
 void AccountManager::register_account(const UserId& user_id,
@@ -71,6 +79,11 @@ void AccountManager::register_account(const UserId& user_id,
     new_account.privilege = Privilege::CUSTOMER;
 
     account_db_.insert({user_id, new_account});
+
+    log_manager_.record_operation(session_context_.curr_user_id().value_or(UserId{}),
+                                  session_context_.curr_privilege(),
+                                  BehaviorType::REGISTER,
+                                  user_id);
 }
 
 void AccountManager::change_password(const UserId& user_id,
@@ -99,6 +112,11 @@ void AccountManager::change_password(const UserId& user_id,
     new_record.password = new_passwd;
 
     account_db_.modify({user_id, account[0]}, {user_id, new_record});
+
+    log_manager_.record_operation(session_context_.curr_user_id().value_or(UserId{}),
+                                  session_context_.curr_privilege(),
+                                  BehaviorType::PASSWD,
+                                  user_id);
 }
 
 void AccountManager::user_add(const UserId& user_id,
@@ -122,6 +140,11 @@ void AccountManager::user_add(const UserId& user_id,
     new_account.privilege = privilege;
 
     account_db_.insert({user_id, new_account});
+
+    log_manager_.record_operation(session_context_.curr_user_id().value_or(UserId{}),
+                                  session_context_.curr_privilege(),
+                                  BehaviorType::USERADD,
+                                  user_id);
 }
 
 void AccountManager::delete_account(const UserId& user_id) {
@@ -140,6 +163,11 @@ void AccountManager::delete_account(const UserId& user_id) {
     }
 
     account_db_.erase({user_id, account[0]});
+
+    log_manager_.record_operation(session_context_.curr_user_id().value_or(UserId{}),
+                                  session_context_.curr_privilege(),
+                                  BehaviorType::DELETE,
+                                  user_id);
 }
 
 } // namespace bookstore
