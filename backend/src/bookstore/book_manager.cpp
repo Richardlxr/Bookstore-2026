@@ -90,7 +90,7 @@ Money BookManager::buy_book(const Isbn& isbn, std::uint64_t quantity) {
     BookInfo new_info = it[0];
     new_info.stock -= quantity;
 
-    Money total_price = quantity * new_info.price;
+    Money total_price = static_cast<std::int64_t>(quantity) * new_info.price;
 
     book_db_.modify({isbn, it[0]}, {isbn, new_info});
 

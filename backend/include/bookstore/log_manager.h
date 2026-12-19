@@ -4,7 +4,6 @@
 #include <cstddef>
 #include <ostream>
 #include <string>
-#include <vector>
 
 namespace bookstore {
 class SessionContext;
@@ -36,6 +35,9 @@ public:
 
     /**
      * @brief Append a financial transaction record to the finance database
+     *
+     * @param is_income true for sales revenue, false for procurement expenditure
+     * @param money Transaction amount in integer cents
      */
     void record_finance(bool is_income, Money money);
 
@@ -47,8 +49,8 @@ public:
     /**
      * @brief Aggregate total income and expenditure over the most recent transactions ({7})
      *
-     * @param count Number of most recent transactions to summarize
-     * @return Aggregated financial summary, or std::nullopt when count is zero
+     * @param count Number of most recent transactions to summarize (std::nullopt to aggregate all)
+     * @return Pair of {income, expenditure} in cents, or {-1, -1} sentinel when count evaluates to zero
      * @throws bookstore::BookStoreError if privilege check fails or count exceeds total transactions
      */
     std::pair<Money, Money> show_finance(std::optional<std::size_t> count);

@@ -123,10 +123,6 @@ public:
         str_[s.size()] = '\0';
     }
 
-    FixedStr(const FixedStr&) = default;
-
-    FixedStr& operator=(const FixedStr&) = default;
-
     /**
      * @brief Return a pointer to the null-terminated character buffer
      *
@@ -167,6 +163,12 @@ using Author = FixedStr<241>;
 using Keyword = FixedStr<241>;
 using Keywords = FixedStr<241>;
 
+/**
+ * @brief Split a `|`-delimited Keywords string into individual Keyword tokens preserving order
+ *
+ * @param keywords Source `|`-delimited keyword string
+ * @return Vector of individual keywords in original order
+ */
 inline std::vector<Keyword> split_keywords(const Keywords& keywords) {
     std::vector<Keyword> result{};
     std::string_view sv(keywords.c_str());
@@ -189,6 +191,12 @@ inline std::vector<Keyword> split_keywords(const Keywords& keywords) {
 /// Fixed-point monetary amount stored in integer cents (0.01 currency units)
 using Money = std::int64_t;
 
+/**
+ * @brief Format a monetary amount in integer cents as a fixed two-decimal string
+ *
+ * @param cents Monetary amount in cents (0.01 currency units)
+ * @return Formatted decimal string with two fractional digits (e.g., "12.34")
+ */
 inline std::string format_money(std::int64_t cents) {
     auto integer = cents / 100;
     auto fraction = cents % 100;
@@ -309,7 +317,7 @@ struct Session {
 };
 
 /**
- * @brief Aggregated financial summary returned by LogManager::show_finance
+ * @brief Persistent financial transaction record stored in FinanceDatabase
  */
 struct FinanceLog {
     std::size_t id;

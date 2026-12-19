@@ -83,6 +83,12 @@ public:
      */
     void require_privilege(const Privilege min_privilege);
 
+    /**
+     * @brief Push a new login session for the given account with no book initially selected
+     *
+     * @param user_id User ID of the authenticated account
+     * @param privilege Privilege level of the authenticated account
+     */
     void log_in(const UserId& user_id, const Privilege privilege);
 
     /**

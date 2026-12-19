@@ -3,8 +3,8 @@
 #include "bookstore/log_manager.h"
 #include "bookstore/parser.h"
 #include "bookstore/session_context.h"
-#include <iostream>
 #include <string>
+
 int main() {
     const std::string account_manager_path = "data/account";
     const std::string book_manager_path = "data/book";
