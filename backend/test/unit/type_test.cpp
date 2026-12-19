@@ -60,8 +60,12 @@ TEST(FixedStrTest, Comparison) {
 TEST(TypesTest, DefaultInitialization) {
     AccountRecord account;
     BookInfo book;
-    TransactionInfo transaction;
+    FinanceLog finance_log;
     Log log;
+    FinanceReport finance_report;
+    EmployeeActivity employee_activity;
+    EmployeeReport employee_report;
+    SystemLog system_log;
 
     EXPECT_EQ(account.user_id, UserId{});
     EXPECT_EQ(account.password, Password{});
@@ -74,19 +78,35 @@ TEST(TypesTest, DefaultInitialization) {
     EXPECT_EQ(book.stock, 0);
     EXPECT_EQ(book.price, 0);
 
-    EXPECT_EQ(transaction.tx_id, 0);
-    EXPECT_EQ(transaction.transaction_type, TransactionType::PURCHASE);
-    EXPECT_EQ(transaction.book_isbn, Isbn{});
-    EXPECT_EQ(transaction.quantity, 0);
-    EXPECT_EQ(transaction.total_amount, 0);
-    EXPECT_EQ(transaction.operator_id, UserId{});
+    EXPECT_EQ(finance_log.id, 0U);
+    EXPECT_EQ(finance_log.money, 0);
+    EXPECT_FALSE(finance_log.is_income);
+    EXPECT_EQ(finance_log.operator_id, UserId{});
+    EXPECT_EQ(finance_log.isbn, Isbn{});
+    EXPECT_EQ(finance_log.quantity, 0U);
 
-    EXPECT_EQ(log.log_id, 0);
+    EXPECT_EQ(log.log_id, 0U);
     EXPECT_EQ(log.operator_id, UserId{});
     EXPECT_EQ(log.operator_privilege, Privilege::GUEST);
     EXPECT_EQ(log.behavior_type, BehaviorType::SU);
     EXPECT_FALSE(log.user_id.has_value());
     EXPECT_FALSE(log.isbn.has_value());
+
+    EXPECT_EQ(finance_report.total_income, 0);
+    EXPECT_EQ(finance_report.total_cost, 0);
+    EXPECT_EQ(finance_report.net_profit, 0);
+    EXPECT_EQ(finance_report.total_record_count, 0U);
+    EXPECT_TRUE(finance_report.finance_logs.empty());
+
+    EXPECT_EQ(employee_activity.operator_id, UserId{});
+    EXPECT_EQ(employee_activity.operation_count, 0U);
+    EXPECT_TRUE(employee_activity.operations.empty());
+
+    EXPECT_EQ(employee_report.total_operation_count, 0U);
+    EXPECT_TRUE(employee_report.employees.empty());
+
+    EXPECT_TRUE(system_log.operation_logs.empty());
+    EXPECT_TRUE(system_log.finance_logs.empty());
 }
 
 TEST(TypesTest, AccountRecordComparison) {
@@ -123,10 +143,10 @@ TEST(TypesTest, BookInfoComparison) {
     EXPECT_LT(a, b);
 }
 
-TEST(TypesTest, TransactionInfoComparison) {
-    TransactionInfo a{1, TransactionType::SALE, Isbn("001"), 10, 1000, UserId("user1")};
+TEST(TypesTest, FinanceLogComparison) {
+    FinanceLog a{1, 1000, true, UserId("user1"), Isbn("001"), 10};
 
-    TransactionInfo b = a;
+    FinanceLog b = a;
 
     EXPECT_EQ(a, b);
 
@@ -134,6 +154,16 @@ TEST(TypesTest, TransactionInfoComparison) {
 
     EXPECT_NE(a, b);
     EXPECT_LT(a, b);
+}
+
+TEST(TypesTest, FormatMoneyHandlesZeroPositiveAndNegative) {
+    EXPECT_EQ(format_money(0), "0.00");
+    EXPECT_EQ(format_money(5), "0.05");
+    EXPECT_EQ(format_money(50), "0.50");
+    EXPECT_EQ(format_money(1234), "12.34");
+    EXPECT_EQ(format_money(-5), "-0.05");
+    EXPECT_EQ(format_money(-50), "-0.50");
+    EXPECT_EQ(format_money(-1234), "-12.34");
 }
 
 TEST(TypesTest, LogComparison) {

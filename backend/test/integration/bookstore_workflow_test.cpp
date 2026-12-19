@@ -575,3 +575,131 @@ TEST_F(BookstoreWorkflowIntegrationTest, CliFormattingAndStreamInjection) {
 
     EXPECT_EQ(default_out.str(), "005\tFull\tAuth\tk1|k2\t123.45\t0\n");
 }
+
+// ==================== Log & Report End-to-End Workflow ====================
+
+TEST_F(BookstoreWorkflowIntegrationTest, FinanceAndAuditReportsAcrossRolesAndRestarts) {
+    // Capture std::cout to verify show finance / report / log all write strictly to injected out_.
+    std::istringstream dummy_cin{};
+    std::ostringstream captured_cout{};
+    std::string run1_out{};
+
+    {
+        StdioRedirectGuard guard(dummy_cin, captured_cout);
+        run1_out = run_cli(
+            // Guest cannot access any finance/log command.
+            "show finance\n"
+            "report finance\n"
+            "report employee\n"
+            "log\n"
+
+            // Empty finance state checks as admin.
+            "su root sjtu\n"
+            "show finance\n"
+            "show finance 0\n"
+            "show finance 1\n"
+
+            // Create two employees and one customer, plus a failed command that must not be logged.
+            "useradd emp_b p1 3 EmpB\n"
+            "useradd emp_a p2 3 EmpA\n"
+            "register cust1 p3 CustOne\n"
+            "useradd emp_a dup 3 DupEmp\n"
+
+            // emp_b imports a book; emp_a creates another book and adds a customer.
+            "su emp_b\n"
+            "select 978-1\n"
+            "modify -name=\"Systems\" -price=40.00\n"
+            "import 5 100.00\n"
+            "report finance\n"
+            "logout\n"
+
+            "su emp_a\n"
+            "select 978-2\n"
+            "modify -name=\"Networks\" -price=60.00\n"
+            "import 2 50.00\n"
+            "useradd cust2 p4 1 CustTwo\n"
+            "logout\n"
+
+            // Customer buys books (one failing buy must not be logged).
+            "su cust1\n"
+            "buy 978-1 2\n"
+            "buy 978-2 1\n"
+            "buy 978-2 99\n"
+            "show finance\n"
+            "logout\n"
+
+            // Admin verifies show finance (full and tail).
+            "show finance\n"
+            "show finance 2\n");
+    }
+
+    EXPECT_EQ(captured_cout.str(), "");
+    EXPECT_EQ(run1_out,
+              "Invalid\n"       // guest show finance
+              "Invalid\n"       // guest report finance
+              "Invalid\n"       // guest report employee
+              "Invalid\n"       // guest log
+              "+ 0.00 - 0.00\n" // bare show finance with 0 records
+              "\n"              // show finance 0
+              "Invalid\n"       // show finance 1 when 0 records
+              "Invalid\n"       // duplicate useradd emp_a
+              "Invalid\n"       // employee report finance
+              "80.00\n"         // buy 978-1 2
+              "60.00\n"         // buy 978-2 1
+              "Invalid\n"       // buy 978-2 99 (insufficient stock)
+              "Invalid\n"       // customer show finance
+              "+ 140.00 - 150.00\n"
+              "+ 140.00 - 0.00\n");
+
+    // Restart and verify persisted structured reports & CLI report outputs.
+    reset_runtime();
+
+    const std::string report_out = run_cli("su root sjtu\n"
+                                           "report finance\n"
+                                           "report employee\n"
+                                           "log\n");
+
+    // Verify CLI output contains key structured sections and values.
+    EXPECT_NE(report_out.find("Finance Report"), std::string::npos);
+    EXPECT_NE(report_out.find("Records      : 4"), std::string::npos);
+    EXPECT_NE(report_out.find("Total Income : + 140.00"), std::string::npos);
+    EXPECT_NE(report_out.find("Total Cost   : - 150.00"), std::string::npos);
+    EXPECT_NE(report_out.find("Net Profit   : -10.00"), std::string::npos);
+
+    EXPECT_NE(report_out.find("Employee Report"), std::string::npos);
+    EXPECT_NE(report_out.find("Employees        : 2"), std::string::npos);
+    EXPECT_NE(report_out.find("Total Operations : 9"), std::string::npos);
+    EXPECT_NE(report_out.find("[Employee: emp_a | Operations: 5]"), std::string::npos);
+    EXPECT_NE(report_out.find("[Employee: emp_b | Operations: 4]"), std::string::npos);
+
+    EXPECT_NE(report_out.find("System Log"), std::string::npos);
+    EXPECT_NE(report_out.find("[Finance Logs: 4]"), std::string::npos);
+
+    // Verify structured LogManager API consistency directly (session is still logged in as root).
+    const bookstore::SystemLog full_log = log_manager_->show_log();
+    const bookstore::FinanceReport fin_report = log_manager_->report_finance();
+    const bookstore::EmployeeReport emp_report = log_manager_->report_employee();
+
+    EXPECT_EQ(fin_report.total_record_count, 4U);
+    EXPECT_EQ(fin_report.total_income, 14000);
+    EXPECT_EQ(fin_report.total_cost, 15000);
+    EXPECT_EQ(fin_report.net_profit, -1000);
+    EXPECT_EQ(fin_report.finance_logs, full_log.finance_logs);
+
+    ASSERT_EQ(emp_report.employees.size(), 2U);
+    EXPECT_EQ(emp_report.total_operation_count, 9U);
+    EXPECT_EQ(emp_report.employees[0].operator_id, bookstore::UserId("emp_a"));
+    EXPECT_EQ(emp_report.employees[0].operation_count, 5U);
+    EXPECT_EQ(emp_report.employees[1].operator_id, bookstore::UserId("emp_b"));
+    EXPECT_EQ(emp_report.employees[1].operation_count, 4U);
+
+    // All roles {0}, {1}, {3}, {7} must be represented in show_log() and strictly ordered by log_id.
+    EXPECT_EQ(full_log.operation_logs.size(), 20U);
+    for (std::size_t i = 0; i < full_log.operation_logs.size(); ++i) {
+        EXPECT_EQ(full_log.operation_logs[i].log_id, static_cast<std::uint64_t>(i + 1));
+    }
+
+    // Verify runtime file count stays within hard <= 20 limit (exact 14 files with operation_db).
+    EXPECT_EQ(count_runtime_files(), 14U);
+    EXPECT_LE(count_runtime_files(), 20U);
+}
