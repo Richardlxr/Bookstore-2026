@@ -221,7 +221,7 @@ private:
 
 public:
     /**
-     * @brief Forward input iterator traversing all entries in ascending (key, value) order
+     * @brief Iterator traversing all entries in logical (key, value) order (forward and backward)
      */
     class Iterator {
         friend class BlockList;
@@ -301,8 +301,20 @@ public:
          */
         Iterator operator++(int);
 
+        /**
+         * @brief Move the iterator to the previous entry in logical order (prefix)
+         *
+         * @return Reference to this iterator after moving backward
+         * @throws bookstore::BookStoreError if the iterator is invalid or cannot be decremented
+         */
         Iterator& operator--();
 
+        /**
+         * @brief Move the iterator to the previous entry in logical order (postfix)
+         *
+         * @return Copy of the iterator prior to moving backward
+         * @throws bookstore::BookStoreError if the iterator is invalid or cannot be decremented
+         */
         Iterator operator--(int);
 
         /**
@@ -405,10 +417,10 @@ public:
     std::vector<VALUE> find(const KEY& key);
 
     /**
-     * @brief Insert if exists,else modify
+     * @brief Replace an existing entry with a new entry, or insert if absent
      *
-     * @param old_val Value to find
-     * @param new_val Value to insert or modify
+     * @param old_val Existing entry to replace
+     * @param new_val New entry to store
      */
     void modify(const Data<KEY, VALUE>& old_val, const Data<KEY, VALUE>& new_val);
 

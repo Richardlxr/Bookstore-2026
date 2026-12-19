@@ -30,7 +30,7 @@ private:
 
 public:
     using Iterator =
-        typename BlockList<KEY, VALUE, CAPACITY>::Iterator; ///< Forwarded input iterator type
+        typename BlockList<KEY, VALUE, CAPACITY>::Iterator; ///< Forwarded BlockList iterator type
 
     /**
      * @brief Open or initialize a database from a logical path prefix
