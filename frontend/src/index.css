@@ -1,0 +1,420 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --folio-paper: #f9f5ec;
+    --folio-cream: #f2ebdc;
+    --folio-ink: #132220;
+    --folio-forest: #1b312d;
+    --folio-gold: #c99746;
+    --folio-gold-light: #e7c782;
+    --folio-vermilion: #b85038;
+    --ease-spring: cubic-bezier(0.25, 1.32, 0.45, 1);
+    --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-book: cubic-bezier(0.28, 0.08, 0.2, 1);
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background-color: var(--folio-paper);
+    color: var(--folio-ink);
+  }
+
+  .font-serif-display {
+    font-family: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", Georgia,
+      "Times New Roman", serif;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+}
+
+/*
+ * Unlayered interactive spring physics so Tailwind utility `.transition` never overrides
+ * the bouncy overshoot curve on buttons, tabs, pills, and inputs.
+ */
+button:not(:disabled):not(.no-spring) {
+  cursor: pointer;
+  transition:
+    transform 380ms var(--ease-spring),
+    background-color 240ms ease,
+    border-color 240ms ease,
+    color 240ms ease,
+    box-shadow 300ms var(--ease-smooth),
+    filter 240ms ease;
+}
+
+button:not(:disabled):not(.no-spring):hover {
+  transform: translateY(-1px);
+}
+
+button:not(:disabled):not(.no-spring):active {
+  transform: translateY(0.5px) scale(0.955);
+  transition-duration: 115ms;
+  transition-timing-function: ease-out;
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  transition:
+    border-color 240ms ease,
+    background-color 240ms ease,
+    box-shadow 280ms var(--ease-smooth),
+    transform 340ms var(--ease-spring);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):focus,
+select:focus,
+textarea:focus {
+  transform: translateY(-1px);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth spring sliding indicator for sidebar & segmented controls */
+.spring-slider {
+  transition: transform 520ms var(--ease-spring);
+  will-change: transform;
+}
+
+/* ==================== Subtle Paper & Desk Surfaces ==================== */
+
+.paper-surface {
+  background-color: #fbf8f1;
+  background-image: linear-gradient(180deg, #fffdf8 0%, #f5eee0 100%);
+}
+
+.desk-backdrop {
+  background:
+    radial-gradient(ellipse 72% 58% at 50% 44%, rgba(235, 209, 157, 0.38), transparent 68%),
+    radial-gradient(ellipse 56% 48% at 16% 84%, rgba(27, 49, 45, 0.14), transparent 70%),
+    radial-gradient(ellipse 50% 42% at 84% 16%, rgba(184, 80, 56, 0.08), transparent 65%),
+    linear-gradient(160deg, #f7f1e3 0%, #ede3cf 55%, #e5d8be 100%);
+}
+
+/* ==================== High-FPS 3D Opening Book Stage ==================== */
+
+.book-scene {
+  perspective: 1700px;
+  perspective-origin: 50% 48%;
+}
+
+/*
+ * Keep .book-rig flat in 2D translate3d (NO rotateX / preserve-3d on the form container)
+ * so Chromium text stays razor-sharp, GPU compositing stays 60-120fps, and form hit-testing
+ * never suffers from preserve-3d + overflow:hidden interception bugs.
+ */
+.book-rig {
+  position: relative;
+  width: 440px;
+  height: 560px;
+  transform: translate3d(0, 0, 0);
+  transition:
+    transform 1350ms var(--ease-book),
+    opacity 620ms ease;
+  will-change: transform;
+}
+
+.book-rig.is-open {
+  transform: translate3d(220px, 0, 0);
+}
+
+.book-rig.is-entering {
+  transform: translate3d(220px, -8px, 0) scale(1.05);
+  opacity: 0;
+  transition:
+    transform 760ms cubic-bezier(0.32, 0.04, 0.2, 1),
+    opacity 620ms ease;
+}
+
+@media (max-width: 960px) {
+  .book-rig {
+    width: 360px;
+    height: 520px;
+  }
+  .book-rig.is-open {
+    transform: translate3d(180px, 0, 0);
+  }
+  .book-rig.is-entering {
+    transform: translate3d(180px, -6px, 0) scale(1.04);
+    opacity: 0;
+  }
+}
+
+/* GPU-only contact shadow using radial-gradient (zero expensive CSS blur filter) */
+.book-desk-shadow {
+  position: absolute;
+  bottom: -24px;
+  left: 50%;
+  width: 820px;
+  height: 44px;
+  margin-left: -410px;
+  background: radial-gradient(ellipse at center, rgba(16, 30, 28, 0.26) 0%, rgba(16, 30, 28, 0) 70%);
+  transform: scaleX(0.5);
+  transition: transform 1350ms var(--ease-book), opacity 620ms ease;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.book-desk-shadow.is-open {
+  transform: scaleX(1);
+}
+
+/*
+ * Only the hinged front cover rotates in 3D.
+ * Both faces avoid overflow:hidden and large box-shadow blur so Chromium Skia keeps each
+ * face as a single pre-rasterized GPU quad with zero per-frame stencil render passes.
+ */
+.book-front-cover {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transform: rotateY(0deg);
+  transition: transform 1350ms var(--ease-book);
+  z-index: 30;
+  will-change: transform;
+}
+
+.book-rig.is-open .book-front-cover {
+  transform: rotateY(-180deg);
+  z-index: 20;
+}
+
+.book-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  contain: layout paint style;
+  will-change: transform;
+}
+
+.book-face-outer {
+  transform: translateZ(0.2px);
+}
+
+.book-face-inner {
+  transform: rotateY(180deg) translateZ(0.2px);
+}
+
+/* Subtle hover lift on closed cover only (GPU transform) */
+.book-rig:not(.is-open):hover .book-front-cover {
+  transform: rotateY(-7deg);
+}
+
+/* Right spread sits at z-index 10 on x in [0, 440]; never overlapped once cover rotates to [-440, 0] */
+.book-right-spread {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  height: 100%;
+  contain: layout paint style;
+}
+
+/* Fast GPU page-turn leaf overlay when switching Login <-> Register or entering */
+.book-page-turn-leaf,
+.book-page-turn-leaf-reverse {
+  position: absolute;
+  inset: 4px 4px 4px 0;
+  transform-origin: left center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  pointer-events: none;
+  z-index: 40;
+  will-change: transform, opacity;
+}
+
+.book-page-turn-leaf {
+  animation: flip-page-left 720ms var(--ease-book) forwards;
+}
+
+.book-page-turn-leaf-reverse {
+  animation: flip-page-right 720ms var(--ease-book) forwards;
+}
+
+@keyframes flip-page-left {
+  0% {
+    transform: rotateY(0deg);
+    opacity: 0.96;
+  }
+  100% {
+    transform: rotateY(-172deg);
+    opacity: 0;
+  }
+}
+
+@keyframes flip-page-right {
+  0% {
+    transform: rotateY(-172deg);
+    opacity: 0.94;
+  }
+  100% {
+    transform: rotateY(0deg);
+    opacity: 0;
+  }
+}
+
+/* ==================== Snappy GPU UI Animations ==================== */
+
+@keyframes shake-x {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-7px, 0, 0);
+  }
+  40% {
+    transform: translate3d(6px, 0, 0);
+  }
+  60% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  80% {
+    transform: translate3d(3px, 0, 0);
+  }
+}
+
+.animate-shake {
+  animation: shake-x 460ms ease-in-out both;
+}
+
+@keyframes fade-up {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 520ms var(--ease-smooth) both;
+}
+
+@keyframes workspace-enter {
+  0% {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-workspace-enter {
+  animation: workspace-enter 620ms var(--ease-smooth) both;
+}
+
+@keyframes modal-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-card-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-modal-backdrop {
+  animation: modal-backdrop-in 280ms ease-out both;
+}
+
+.animate-modal-card {
+  animation: modal-card-in 460ms var(--ease-spring) both;
+}
+
+@keyframes toast-slide-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(32px, 8px, 0) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-toast-in {
+  animation: toast-slide-in 480ms var(--ease-spring) both;
+}
+
+@keyframes toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.animate-toast-progress {
+  transform-origin: left;
+  animation: toast-progress 4.5s linear forwards;
+}
+
+@keyframes drawer-slide-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(32px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-drawer-in {
+  animation: drawer-slide-in 440ms var(--ease-smooth) both;
+}
+
+/* Tactile 3D Book Card hover effect in catalog grid */
+.book-card-cover {
+  transition: transform 480ms var(--ease-spring), box-shadow 440ms var(--ease-smooth);
+  will-change: transform;
+}
+
+.group:hover .book-card-cover {
+  transform: perspective(650px) rotateY(-9deg) translateY(-4px);
+  box-shadow: 10px 16px 24px -10px rgba(19, 34, 32, 0.3);
+}
+
+/* Subtle custom scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(27, 49, 45, 0.18);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(27, 49, 45, 0.32);
+}

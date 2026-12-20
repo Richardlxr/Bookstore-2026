@@ -84,6 +84,7 @@ profile.json.gz
 # ==================== Frontend / Electron ======
 node_modules/
 dist/
+dist-electron/
 release/
 .vite/
 npm-debug.log*

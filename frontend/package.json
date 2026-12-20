@@ -1,0 +1,43 @@
+{
+  "name": "bookstore-2026-gui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cross-platform Electron + OpenAPI GUI frontend for Bookstore-2026",
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "api:gen": "openapi-typescript ../api/openapi.yaml -o src/api/schema.d.ts",
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "vite",
+    "build:electron": "tsc -b tsconfig.electron.json",
+    "build:web": "vite build",
+    "build": "npm run build:web && npm run build:electron",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.electron.json --noEmit",
+    "start": "npm run build && electron ."
+  },
+  "dependencies": {
+    "lucide-react": "^0.511.0",
+    "openapi-fetch": "^0.13.8",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.4",
+    "@types/node": "^22.15.3",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "electron": "^35.2.1",
+    "openapi-typescript": "^7.13.0",
+    "tailwindcss": "^4.1.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.3"
+  },
+  "overrides": {
+    "yauzl": "^3.3.1"
+  },
+  "allowScripts": {
+    "electron@35.7.5": true,
+    "esbuild@0.25.12": true,
+    "fsevents@2.3.3": true
+  }
+}
