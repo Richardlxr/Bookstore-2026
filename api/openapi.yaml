@@ -1,0 +1,1100 @@
+openapi: 3.0.3
+info:
+  title: Bookstore-2026 Local HTTP API
+  version: 1.0.0
+  description: |
+    Cross-platform RESTful HTTP/JSON contract between the Electron GUI frontend
+    and the local C++ `bookstore_server` adapter wrapping `bookstore_core`.
+
+    Key architectural conventions:
+    - Transport: localhost loopback (`http://127.0.0.1:<port>`) with JSON payloads.
+    - Session model: single-desktop LIFO nested login stack managed by `SessionContext`.
+      Requests are serialized inside `bookstore_server` (no multi-session concurrency).
+    - Security boundary: account passwords are never returned in any API response.
+    - Monetary values: requests accept decimal strings (0-2 fractional digits, validated
+      by `bookstore::validator`); responses return both exact integer cents (`*Cents`)
+      and formatted 2-decimal strings.
+    - ISBN transport: because `[ISBN]` permits arbitrary visible ASCII characters
+      (including `/`, `?`, `#`, `%`), ISBNs are passed in JSON bodies or query parameters
+      rather than URL path segments for cross-platform router safety.
+
+servers:
+  - url: http://127.0.0.1:{port}
+    description: Local bookstore_server loopback endpoint
+    variables:
+      port:
+        default: "18080"
+        description: Dynamically allocated or explicitly configured localhost port
+
+tags:
+  - name: System
+    description: Server readiness probe and cross-platform graceful shutdown lifecycle
+  - name: Session
+    description: Nested login stack (`su`, `logout`) and per-session book selection (`select`)
+  - name: Accounts
+    description: User registration, password updates, account creation, deletion, and admin listing
+  - name: Books
+    description: Book catalog search, purchasing, metadata modification, and inventory import
+  - name: Finance
+    description: Financial summary (`show finance`) and full financial report (`report finance`)
+  - name: Audit
+    description: Employee activity report (`report employee`) and full system audit log (`log`)
+
+paths:
+  # ==================== System ====================
+
+  /api/v1/system/health:
+    get:
+      tags: [System]
+      operationId: getSystemHealth
+      summary: Check whether bookstore_server is ready to accept requests
+      responses:
+        "200":
+          description: Server is healthy and ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /api/v1/system/shutdown:
+    post:
+      tags: [System]
+      operationId: shutdownSystem
+      summary: Gracefully stop the HTTP server and flush all disk-backed databases
+      description: |
+        Invoked by the Electron Main process before exiting so C++ destructors
+        cleanly flush `BlockList` and `FileManager` buffers on macOS, Windows, and Linux.
+      responses:
+        "200":
+          description: Graceful shutdown initiated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShutdownResponse"
+
+  # ==================== Session ====================
+
+  /api/v1/session:
+    get:
+      tags: [Session]
+      operationId: getSessionState
+      summary: Get the current login session stack snapshot
+      description: Wraps `SessionContext::session_state()` and returns active top-of-stack metadata.
+      responses:
+        "200":
+          description: Current session stack state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionStateResponse"
+
+  /api/v1/session/login:
+    post:
+      tags: [Session]
+      operationId: loginSession
+      summary: Log in an account and push a new frame onto the session stack (`su`, {0})
+      description: |
+        Password may be omitted only when the current top session has strictly higher
+        privilege than the target account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login succeeded; returns updated session stack
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionStateResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/session/logout:
+    post:
+      tags: [Session]
+      operationId: logoutSession
+      summary: Pop the top session frame (`logout`, {1}+)
+      responses:
+        "200":
+          description: Logout succeeded; returns updated session stack
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionStateResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/session/selected-book:
+    post:
+      tags: [Session]
+      operationId: selectBook
+      summary: Select a book for the current session frame, creating it if absent (`select`, {3}+)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SelectBookRequest"
+      responses:
+        "200":
+          description: Book selected; returns updated session state and the selected book record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SelectBookResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  # ==================== Accounts ====================
+
+  /api/v1/accounts/register:
+    post:
+      tags: [Accounts]
+      operationId: registerAccount
+      summary: Register a new customer ({1}) account (`register`, {0})
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterAccountRequest"
+      responses:
+        "201":
+          description: Customer account created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/accounts:
+    get:
+      tags: [Accounts]
+      operationId: listAccounts
+      summary: List all persistent accounts ordered by userId ascending ({7})
+      description: |
+        Wraps `AccountManager::list_accounts()` and annotates each record with
+        `SessionContext::is_logged_in()`. Passwords are strictly stripped before serialization.
+      responses:
+        "200":
+          description: Account list without passwords
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+    post:
+      tags: [Accounts]
+      operationId: createAccount
+      summary: Create an account with strictly lower privilege than current session (`useradd`, {3}+)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAccountRequest"
+      responses:
+        "201":
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/accounts/{userId}/password:
+    put:
+      tags: [Accounts]
+      operationId: changeAccountPassword
+      summary: Change the password of an existing account (`passwd`, {1}+)
+      description: |
+        `currentPassword` may be omitted only when the active session has `ADMIN` ({7}) privilege.
+      parameters:
+        - $ref: "#/components/parameters/UserIdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "204":
+          description: Password updated successfully
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/accounts/{userId}:
+    delete:
+      tags: [Accounts]
+      operationId: deleteAccount
+      summary: Delete an existing offline account (`delete`, {7})
+      parameters:
+        - $ref: "#/components/parameters/UserIdPath"
+      responses:
+        "204":
+          description: Account deleted successfully
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  # ==================== Books ====================
+
+  /api/v1/books:
+    get:
+      tags: [Books]
+      operationId: listBooks
+      summary: Search books with an optional single filter, ordered by ISBN ascending (`show`, {1}+)
+      description: |
+        At most one of `isbn`, `name`, `author`, or `keyword` may be specified.
+        Supplying multiple filter parameters or an empty filter value returns `400 Bad Request`.
+      parameters:
+        - name: isbn
+          in: query
+          required: false
+          description: Exact ISBN filter (1-20 visible ASCII characters)
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 20
+        - name: name
+          in: query
+          required: false
+          description: Exact book name filter (1-60 characters, no double quotes)
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 60
+        - name: author
+          in: query
+          required: false
+          description: Exact author filter (1-60 characters, no double quotes)
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 60
+        - name: keyword
+          in: query
+          required: false
+          description: Single keyword filter (1-60 characters, no double quotes or `|`)
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 60
+      responses:
+        "200":
+          description: Matching books ordered by ISBN ascending
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/books/buy:
+    post:
+      tags: [Books]
+      operationId: buyBook
+      summary: Purchase copies of a book and record sales revenue (`buy`, {1}+)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BuyBookRequest"
+      responses:
+        "200":
+          description: Purchase completed; returns total transaction amount
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BuyBookResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/books/selected:
+    patch:
+      tags: [Books]
+      operationId: modifySelectedBook
+      summary: Modify one or more attributes of the currently selected book (`modify`, {3}+)
+      description: |
+        Requires a book to be selected in the current top session frame.
+        Changing `isbn` to its existing value or to another book's ISBN is rejected.
+        Callers should omit unchanged fields.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModifySelectedBookRequest"
+      responses:
+        "200":
+          description: Book updated; returns the updated book record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookInfo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/books/selected/import:
+    post:
+      tags: [Books]
+      operationId: importSelectedBook
+      summary: Restock the currently selected book and record procurement cost (`import`, {3}+)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportSelectedBookRequest"
+      responses:
+        "200":
+          description: Stock imported; returns the updated book record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookInfo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  # ==================== Finance ====================
+
+  /api/v1/finance/summary:
+    get:
+      tags: [Finance]
+      operationId: getFinanceSummary
+      summary: Summarize income and expenditure across all or the latest N transactions (`show finance`, {7})
+      parameters:
+        - name: count
+          in: query
+          required: false
+          description: |
+            Number of most recent transactions to aggregate. Omit to aggregate all transactions.
+            When `count=0`, `isEmpty` is `true` (matching the CLI blank-line behavior).
+            Returns `400` if `count` exceeds total historical transaction count.
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            maximum: 2147483647
+      responses:
+        "200":
+          description: Aggregated financial summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinanceSummaryResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/finance/report:
+    get:
+      tags: [Finance]
+      operationId: getFinanceReport
+      summary: Generate the full structured financial report (`report finance`, {7})
+      responses:
+        "200":
+          description: Structured financial report with totals and ordered transaction records
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinanceReportResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  # ==================== Audit & Reports ====================
+
+  /api/v1/reports/employees:
+    get:
+      tags: [Audit]
+      operationId: getEmployeeReport
+      summary: Generate employee ({3}) activity report grouped by operatorId ascending (`report employee`, {7})
+      responses:
+        "200":
+          description: Grouped employee operation report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeeReportResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/logs/system:
+    get:
+      tags: [Audit]
+      operationId: getSystemLog
+      summary: Retrieve full ordered system operation logs and financial transaction logs (`log`, {7})
+      responses:
+        "200":
+          description: Full system audit log across all privileges and financial transactions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemLogResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+components:
+  parameters:
+    UserIdPath:
+      name: userId
+      in: path
+      required: true
+      description: Account user ID (1-30 ASCII letters, digits, or underscores)
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 30
+        pattern: "^[A-Za-z0-9_]{1,30}$"
+
+  responses:
+    BadRequest:
+      description: Request payload or parameter failed syntax, length, or domain validation
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: Authentication required or credentials invalid
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: Current session privilege is insufficient for this operation
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Target account or book does not exist
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Conflict:
+      description: Operation conflicts with current state (duplicate key, logged-in account, insufficient stock, or no selected book)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    # ---------- Shared Enums & Error Model ----------
+
+    Privilege:
+      type: integer
+      enum: [0, 1, 3, 7]
+      description: "0 = GUEST, 1 = CUSTOMER, 3 = EMPLOYEE, 7 = ADMIN"
+
+    CreatablePrivilege:
+      type: integer
+      enum: [1, 3]
+      description: "Privilege assignable via `useradd` (must be strictly lower than caller privilege)"
+
+    BehaviorType:
+      type: string
+      enum:
+        - SU
+        - LOGOUT
+        - REGISTER
+        - PASSWD
+        - USERADD
+        - DELETE
+        - SELECT
+        - MODIFY
+        - IMPORT
+        - BUY
+
+    ErrorCode:
+      type: string
+      enum:
+        - INVALID_ARGUMENT
+        - UNAUTHENTICATED
+        - FORBIDDEN
+        - NOT_FOUND
+        - CONFLICT
+        - INSUFFICIENT_STOCK
+        - NO_SELECTED_BOOK
+        - INTERNAL_ERROR
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              $ref: "#/components/schemas/ErrorCode"
+            message:
+              type: string
+              example: "Book stock is insufficient"
+
+    # ---------- System ----------
+
+    HealthResponse:
+      type: object
+      required: [status, version]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        version:
+          type: string
+          example: "1.0.0"
+
+    ShutdownResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [shutting_down]
+
+    # ---------- Session ----------
+
+    SessionFrame:
+      type: object
+      required: [userId, privilege, selectedIsbn]
+      properties:
+        userId:
+          type: string
+          example: "root"
+        privilege:
+          $ref: "#/components/schemas/Privilege"
+        selectedIsbn:
+          type: string
+          nullable: true
+          example: "978-7-111-12345-6"
+
+    SessionStateResponse:
+      type: object
+      required:
+        - isAuthenticated
+        - currentUserId
+        - currentPrivilege
+        - selectedIsbn
+        - depth
+        - stack
+      properties:
+        isAuthenticated:
+          type: boolean
+        currentUserId:
+          type: string
+          nullable: true
+          example: "root"
+        currentPrivilege:
+          $ref: "#/components/schemas/Privilege"
+        selectedIsbn:
+          type: string
+          nullable: true
+        depth:
+          type: integer
+          minimum: 0
+        stack:
+          type: array
+          description: Active login stack frames ordered from bottom (index 0) to top (last element)
+          items:
+            $ref: "#/components/schemas/SessionFrame"
+
+    LoginRequest:
+      type: object
+      required: [userId]
+      properties:
+        userId:
+          type: string
+          minLength: 1
+          maxLength: 30
+          pattern: "^[A-Za-z0-9_]{1,30}$"
+          example: "root"
+        password:
+          type: string
+          minLength: 1
+          maxLength: 30
+          pattern: "^[A-Za-z0-9_]{1,30}$"
+          description: Optional when current session privilege is strictly higher than target account
+          example: "sjtu"
+
+    SelectBookRequest:
+      type: object
+      required: [isbn]
+      properties:
+        isbn:
+          type: string
+          minLength: 1
+          maxLength: 20
+          example: "978-7-111-12345-6"
+
+    SelectBookResponse:
+      type: object
+      required: [session, book]
+      properties:
+        session:
+          $ref: "#/components/schemas/SessionStateResponse"
+        book:
+          $ref: "#/components/schemas/BookInfo"
+
+    # ---------- Accounts ----------
+
+    AccountSummary:
+      type: object
+      description: Public account representation; password is never exposed over HTTP
+      required: [userId, username, privilege, isLoggedIn]
+      properties:
+        userId:
+          type: string
+          example: "alice"
+        username:
+          type: string
+          example: "Alice"
+        privilege:
+          $ref: "#/components/schemas/Privilege"
+        isLoggedIn:
+          type: boolean
+          description: Whether the account appears in at least one active session stack frame
+
+    AccountListResponse:
+      type: object
+      required: [total, accounts]
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        accounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountSummary"
+
+    RegisterAccountRequest:
+      type: object
+      required: [userId, password, username]
+      properties:
+        userId:
+          type: string
+          minLength: 1
+          maxLength: 30
+          pattern: "^[A-Za-z0-9_]{1,30}$"
+        password:
+          type: string
+          minLength: 1
+          maxLength: 30
+          pattern: "^[A-Za-z0-9_]{1,30}$"
+        username:
+          type: string
+          minLength: 1
+          maxLength: 30
+
+    CreateAccountRequest:
+      type: object
+      required: [userId, password, privilege, username]
+      properties:
+        userId:
+          type: string
+          minLength: 1
+          maxLength: 30
+          pattern: "^[A-Za-z0-9_]{1,30}$"
+        password:
+          type: string
+          minLength: 1
+          maxLength: 30
+          pattern: "^[A-Za-z0-9_]{1,30}$"
+        privilege:
+          $ref: "#/components/schemas/CreatablePrivilege"
+        username:
+          type: string
+          minLength: 1
+          maxLength: 30
+
+    ChangePasswordRequest:
+      type: object
+      required: [newPassword]
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 30
+          pattern: "^[A-Za-z0-9_]{1,30}$"
+          description: Required for non-admin sessions; optional for ADMIN ({7})
+        newPassword:
+          type: string
+          minLength: 1
+          maxLength: 30
+          pattern: "^[A-Za-z0-9_]{1,30}$"
+
+    # ---------- Books ----------
+
+    BookInfo:
+      type: object
+      required:
+        - isbn
+        - name
+        - author
+        - keywords
+        - keywordList
+        - stock
+        - priceCents
+        - price
+      properties:
+        isbn:
+          type: string
+          example: "978-7-111-12345-6"
+        name:
+          type: string
+          example: "The Art of Computer Programming"
+        author:
+          type: string
+          example: "Donald_Knuth"
+        keywords:
+          type: string
+          description: Original `|`-delimited keyword string preserving input order
+          example: "algorithms|cs|classic"
+        keywordList:
+          type: array
+          description: Ordered list of split keywords derived from `keywords`
+          items:
+            type: string
+          example: ["algorithms", "cs", "classic"]
+        stock:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 42
+        priceCents:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Exact unit price in integer cents (0.01 currency units)
+          example: 12850
+        price:
+          type: string
+          description: Fixed 2-decimal formatted unit price
+          example: "128.50"
+
+    BookListResponse:
+      type: object
+      required: [total, books]
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        books:
+          type: array
+          items:
+            $ref: "#/components/schemas/BookInfo"
+
+    BuyBookRequest:
+      type: object
+      required: [isbn, quantity]
+      properties:
+        isbn:
+          type: string
+          minLength: 1
+          maxLength: 20
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+
+    BuyBookResponse:
+      type: object
+      required: [isbn, quantity, totalCostCents, totalCost]
+      properties:
+        isbn:
+          type: string
+        quantity:
+          type: integer
+          format: int64
+          minimum: 1
+        totalCostCents:
+          type: integer
+          format: int64
+          minimum: 0
+        totalCost:
+          type: string
+          example: "257.00"
+
+    ModifySelectedBookRequest:
+      type: object
+      minProperties: 1
+      description: Provide only fields to update; omitting a field leaves it unchanged
+      properties:
+        isbn:
+          type: string
+          minLength: 1
+          maxLength: 20
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        author:
+          type: string
+          minLength: 1
+          maxLength: 60
+        keywords:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: "`|`-delimited keyword list without empty or duplicate segments"
+        price:
+          type: string
+          minLength: 1
+          maxLength: 13
+          pattern: "^(0|[1-9][0-9]*)(\\.[0-9]{1,2})?$"
+          description: Non-negative decimal price string validated by `validator::parse_price`
+          example: "128.50"
+
+    ImportSelectedBookRequest:
+      type: object
+      required: [quantity, totalCost]
+      properties:
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+        totalCost:
+          type: string
+          minLength: 1
+          maxLength: 13
+          pattern: "^(0|[1-9][0-9]*)(\\.[0-9]{1,2})?$"
+          description: Strictly positive procurement total cost validated by `validator::parse_total_cost`
+          example: "1500.00"
+
+    # ---------- Finance & Audit ----------
+
+    FinanceRecord:
+      type: object
+      required:
+        - id
+        - isIncome
+        - amountCents
+        - amount
+        - operatorId
+        - isbn
+        - quantity
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        isIncome:
+          type: boolean
+          description: "true = book sale revenue (`buy`), false = procurement expenditure (`import`)"
+        amountCents:
+          type: integer
+          format: int64
+          minimum: 0
+        amount:
+          type: string
+          example: "257.00"
+        operatorId:
+          type: string
+          example: "alice"
+        isbn:
+          type: string
+          example: "978-7-111-12345-6"
+        quantity:
+          type: integer
+          format: int64
+          minimum: 1
+
+    FinanceSummaryResponse:
+      type: object
+      required: [count, isEmpty, incomeCents, income, costCents, cost]
+      properties:
+        count:
+          type: integer
+          format: int32
+          nullable: true
+          description: Requested recent transaction count, or null when aggregating all records
+        isEmpty:
+          type: boolean
+          description: true when `count=0` (CLI blank-line sentinel)
+        incomeCents:
+          type: integer
+          format: int64
+          minimum: 0
+        income:
+          type: string
+          example: "512.00"
+        costCents:
+          type: integer
+          format: int64
+          minimum: 0
+        cost:
+          type: string
+          example: "300.00"
+
+    FinanceReportResponse:
+      type: object
+      required:
+        - totalIncomeCents
+        - totalIncome
+        - totalCostCents
+        - totalCost
+        - netProfitCents
+        - netProfit
+        - totalRecordCount
+        - records
+      properties:
+        totalIncomeCents:
+          type: integer
+          format: int64
+        totalIncome:
+          type: string
+        totalCostCents:
+          type: integer
+          format: int64
+        totalCost:
+          type: string
+        netProfitCents:
+          type: integer
+          format: int64
+        netProfit:
+          type: string
+        totalRecordCount:
+          type: integer
+          format: int64
+          minimum: 0
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/FinanceRecord"
+
+    OperationLogEntry:
+      type: object
+      required:
+        - logId
+        - operatorId
+        - operatorPrivilege
+        - behaviorType
+        - targetUserId
+        - targetIsbn
+      properties:
+        logId:
+          type: integer
+          format: int64
+          minimum: 1
+        operatorId:
+          type: string
+          description: Empty string when performed by a GUEST ({0})
+        operatorPrivilege:
+          $ref: "#/components/schemas/Privilege"
+        behaviorType:
+          $ref: "#/components/schemas/BehaviorType"
+        targetUserId:
+          type: string
+          nullable: true
+        targetIsbn:
+          type: string
+          nullable: true
+
+    EmployeeActivity:
+      type: object
+      required: [operatorId, operationCount, operations]
+      properties:
+        operatorId:
+          type: string
+        operationCount:
+          type: integer
+          format: int64
+          minimum: 0
+        operations:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationLogEntry"
+
+    EmployeeReportResponse:
+      type: object
+      required: [totalOperationCount, employees]
+      properties:
+        totalOperationCount:
+          type: integer
+          format: int64
+          minimum: 0
+        employees:
+          type: array
+          items:
+            $ref: "#/components/schemas/EmployeeActivity"
+
+    SystemLogResponse:
+      type: object
+      required: [operationLogs, financeLogs]
+      properties:
+        operationLogs:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationLogEntry"
+        financeLogs:
+          type: array
+          items:
+            $ref: "#/components/schemas/FinanceRecord"
