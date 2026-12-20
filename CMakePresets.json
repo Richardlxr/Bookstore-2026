@@ -56,6 +56,15 @@
       "cacheVariables": {
         "BOOKSTORE_BUILD_SERVER": "ON"
       }
+    },
+    {
+      "name": "server-release",
+      "displayName": "Server Release (Optimized HTTP Server)",
+      "description": "Optimized Release build of bookstore_server for cross-platform Electron bundling",
+      "inherits": "release",
+      "cacheVariables": {
+        "BOOKSTORE_BUILD_SERVER": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -74,6 +83,10 @@
     {
       "name": "server-dev",
       "configurePreset": "server-dev"
+    },
+    {
+      "name": "server-release",
+      "configurePreset": "server-release"
     }
   ],
   "testPresets": [
@@ -112,6 +125,19 @@
       "filter": {
         "include": {
           "label": "e2e"
+        }
+      }
+    },
+    {
+      "name": "server",
+      "displayName": "HTTP Server Contract Tests",
+      "configurePreset": "server-dev",
+      "output": {
+        "outputOnFailure": true
+      },
+      "filter": {
+        "include": {
+          "label": "server"
         }
       }
     }

@@ -63,6 +63,37 @@ if(BOOKSTORE_INTEGRATION_TEST_SOURCES)
 endif()
 
 # ---------------------------------------------------------------------------
+# HTTP Server Contract Tests (test/server/*_test.cpp)
+#   Enabled when -DBOOKSTORE_BUILD_SERVER=ON (set by the `server-dev` preset).
+#   Run with: ctest --preset server --output-on-failure
+# ---------------------------------------------------------------------------
+if(BOOKSTORE_BUILD_SERVER)
+    file(GLOB BOOKSTORE_SERVER_TEST_SOURCES CONFIGURE_DEPENDS
+        "server/*_test.cpp"
+    )
+
+    if(BOOKSTORE_SERVER_TEST_SOURCES)
+        add_executable(bookstore_server_tests ${BOOKSTORE_SERVER_TEST_SOURCES})
+        target_link_libraries(bookstore_server_tests
+            PRIVATE
+                bookstore_server_lib
+                bookstore_build_options
+                GTest::gtest_main
+        )
+        if(WIN32)
+            target_compile_definitions(bookstore_server_tests
+                PRIVATE
+                    WIN32_LEAN_AND_MEAN
+                    NOMINMAX
+            )
+        endif()
+        gtest_discover_tests(bookstore_server_tests
+            PROPERTIES LABELS "server"
+        )
+    endif()
+endif()
+
+# ---------------------------------------------------------------------------
 # E2E Tests (test/e2e/run_tests)
 #   Enabled via -DBOOKSTORE_ENABLE_E2E_TESTS=ON (set by the `dev` preset) when
 #   local public testcases are present at <repo>/testcases/config.json.
