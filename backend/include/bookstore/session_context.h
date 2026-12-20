@@ -106,6 +106,13 @@ public:
     void pop_session();
 
     /**
+     * @brief Return a snapshot of the current login session stack ordered from bottom to top
+     *
+     * @return Vector of active Session frames (empty when no account is logged in)
+     */
+    std::vector<Session> session_state() const;
+
+    /**
      * @brief Destroy the SessionContext
      */
     ~SessionContext();

@@ -249,3 +249,57 @@ TEST_F(SessionContextTest, RequirePrivilege) {
     EXPECT_NO_THROW(session_context_.require_privilege(Privilege::GUEST));
     EXPECT_THROW(session_context_.require_privilege(Privilege::CUSTOMER), BookStoreError);
 }
+
+// ==================== Session Stack Snapshot ====================
+
+TEST_F(SessionContextTest, SessionStateSnapshot) {
+    const UserId root("root");
+    const UserId employee("emp1");
+    const UserId customer("alice");
+    const Isbn isbn_old("ISBN001");
+    const Isbn isbn_new("ISBN002");
+
+    // Empty session stack returns an empty snapshot.
+    EXPECT_TRUE(session_context_.session_state().empty());
+
+    // Push nested frames and select books independently per frame.
+    session_context_.log_in(root, Privilege::ADMIN);
+    session_context_.select_book(isbn_old);
+
+    session_context_.log_in(employee, Privilege::EMPLOYEE);
+    session_context_.log_in(customer, Privilege::CUSTOMER);
+
+    auto snapshot = session_context_.session_state();
+    ASSERT_EQ(snapshot.size(), 3U);
+
+    EXPECT_EQ(snapshot[0].user_id, root);
+    EXPECT_EQ(snapshot[0].privilege, Privilege::ADMIN);
+    EXPECT_EQ(snapshot[0].isbn, isbn_old);
+
+    EXPECT_EQ(snapshot[1].user_id, employee);
+    EXPECT_EQ(snapshot[1].privilege, Privilege::EMPLOYEE);
+    EXPECT_FALSE(snapshot[1].isbn.has_value());
+
+    EXPECT_EQ(snapshot[2].user_id, customer);
+    EXPECT_EQ(snapshot[2].privilege, Privilege::CUSTOMER);
+    EXPECT_FALSE(snapshot[2].isbn.has_value());
+
+    // Mutating the returned copy must not affect internal SessionContext state.
+    snapshot.clear();
+    EXPECT_EQ(session_context_.session_state().size(), 3U);
+
+    // ISBN synchronization and pop_session must be reflected in subsequent snapshots.
+    session_context_.update_isbn(isbn_old, isbn_new);
+    session_context_.pop_session();
+
+    const auto after_pop = session_context_.session_state();
+    ASSERT_EQ(after_pop.size(), 2U);
+    EXPECT_EQ(after_pop[0].user_id, root);
+    EXPECT_EQ(after_pop[0].isbn, isbn_new);
+    EXPECT_EQ(after_pop[1].user_id, employee);
+    EXPECT_FALSE(after_pop[1].isbn.has_value());
+
+    session_context_.pop_session();
+    session_context_.pop_session();
+    EXPECT_TRUE(session_context_.session_state().empty());
+}

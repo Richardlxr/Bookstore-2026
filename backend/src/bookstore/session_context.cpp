@@ -83,6 +83,8 @@ void SessionContext::pop_session() {
     session_context_.pop_back();
 }
 
+std::vector<Session> SessionContext::session_state() const { return this->session_context_; }
+
 SessionContext::~SessionContext() {}
 
 } // namespace bookstore

@@ -3,6 +3,7 @@
 #include "bookstore/types.h"
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace bookstore {
 class SessionContext;
@@ -92,5 +93,13 @@ public:
      * @throws bookstore::BookStoreError if privilege check fails, account is missing, or account is logged in
      */
     void delete_account(const UserId& user_id);
+
+    /**
+     * @brief List all persistent account records ordered by user ID ascending ({7})
+     *
+     * @return Vector of all AccountRecord entries stored in AccountDatabase
+     * @throws bookstore::BookStoreError if current privilege is lower than Privilege::ADMIN
+     */
+    std::vector<AccountRecord> list_accounts();
 };
 } // namespace bookstore

@@ -170,4 +170,16 @@ void AccountManager::delete_account(const UserId& user_id) {
                                   user_id);
 }
 
+std::vector<AccountRecord> AccountManager::list_accounts() {
+    session_context_.require_privilege(Privilege::ADMIN);
+
+    std::vector<AccountRecord> all_accounts;
+
+    for (auto it : account_db_) {
+        all_accounts.push_back(it.value);
+    }
+
+    return all_accounts;
+}
+
 } // namespace bookstore

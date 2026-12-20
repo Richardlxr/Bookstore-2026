@@ -439,3 +439,70 @@ TEST_F(AccountManagerTest, DeleteAccount) {
 
     ASSERT_NO_THROW(account_manager_->su(david, passwd));
 }
+
+// ==================== List Accounts ====================
+
+TEST_F(AccountManagerTest, ListAccounts) {
+    const UserId root("root");
+    const UserId zoe("zoe");
+    const UserId alice("alice");
+    const UserId bob("bob");
+    const Password passwd("password");
+    const Password updated_passwd("updated_pw");
+
+    // Guests ({0}) cannot list accounts.
+    EXPECT_THROW((void)account_manager_->list_accounts(), BookStoreError);
+
+    ASSERT_NO_THROW(account_manager_->register_account(zoe, passwd, UserName("Zoe")));
+    ASSERT_NO_THROW(account_manager_->su(zoe, passwd));
+
+    // Customers ({1}) cannot list accounts.
+    EXPECT_THROW((void)account_manager_->list_accounts(), BookStoreError);
+    ASSERT_NO_THROW(account_manager_->logout());
+
+    // Employees ({3}) cannot list accounts.
+    session_context_->log_in(UserId("test_employee"), Privilege::EMPLOYEE);
+    EXPECT_THROW((void)account_manager_->list_accounts(), BookStoreError);
+    ASSERT_NO_THROW(account_manager_->logout());
+
+    // Administrators ({7}) can list accounts ordered by UserId ascending.
+    ASSERT_NO_THROW(account_manager_->su(root, Password("sjtu")));
+    ASSERT_NO_THROW(account_manager_->user_add(bob, passwd, Privilege::EMPLOYEE, UserName("Bob")));
+    ASSERT_NO_THROW(
+        account_manager_->user_add(alice, passwd, Privilege::CUSTOMER, UserName("Alice")));
+
+    const auto accounts = account_manager_->list_accounts();
+    ASSERT_EQ(accounts.size(), 4U);
+
+    EXPECT_EQ(accounts[0].user_id, alice);
+    EXPECT_EQ(accounts[0].user_name, UserName("Alice"));
+    EXPECT_EQ(accounts[0].privilege, Privilege::CUSTOMER);
+
+    EXPECT_EQ(accounts[1].user_id, bob);
+    EXPECT_EQ(accounts[1].user_name, UserName("Bob"));
+    EXPECT_EQ(accounts[1].privilege, Privilege::EMPLOYEE);
+
+    EXPECT_EQ(accounts[2].user_id, root);
+    EXPECT_EQ(accounts[2].user_name, UserName("root"));
+    EXPECT_EQ(accounts[2].privilege, Privilege::ADMIN);
+
+    EXPECT_EQ(accounts[3].user_id, zoe);
+    EXPECT_EQ(accounts[3].user_name, UserName("Zoe"));
+    EXPECT_EQ(accounts[3].privilege, Privilege::CUSTOMER);
+
+    // Updates and deletions are reflected in subsequent listings and across restarts.
+    ASSERT_NO_THROW(account_manager_->change_password(alice, updated_passwd, std::nullopt));
+    ASSERT_NO_THROW(account_manager_->delete_account(zoe));
+    ASSERT_NO_THROW(account_manager_->logout());
+
+    reset_runtime();
+
+    ASSERT_NO_THROW(account_manager_->su(root, Password("sjtu")));
+    const auto persisted = account_manager_->list_accounts();
+    ASSERT_EQ(persisted.size(), 3U);
+
+    EXPECT_EQ(persisted[0].user_id, alice);
+    EXPECT_EQ(persisted[0].password, updated_passwd);
+    EXPECT_EQ(persisted[1].user_id, bob);
+    EXPECT_EQ(persisted[2].user_id, root);
+}
