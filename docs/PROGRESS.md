@@ -2,14 +2,16 @@
 
 > 本文档用于持续记录 Bookstore-2026 的阶段完成情况、当前进行中事项与下一步计划，方便跨会话协作与进度回溯。
 
-**最后更新**：`2026-12-19`
+**最后更新**：`2026-12-20`
 
 ---
 
 ## 当前焦点（In Progress）
 
-- **主体纯 C++ 核心系统（含完整双表日志与 🎗️ 报表）全部落地并全绿**：`AccountManager`、`BookManager`、`LogManager`、`SessionContext`、`Parser` 与外存存储引擎全部闭环；本地 **129 / 129** 单元与集成测试（118 单测 + 11 集成测）及 **209 / 209 公开 E2E 测试点（100 / 100 分）** 均通过（Debug + ASan/UBSan 与 Release 全绿，运行期 14 个文件 `≤ 20`），[总体设计文档.md](./总体设计文档.md) 同步升级至 `v1.6` 并刷新 [总体设计图.drawio](./总体设计图.drawio) 与导出 SVG。
-- **下一阶段路线**：① 设计与实现前后端分离 GUI 前端（Electron + OpenAPI 契约与 `backend/server/` 接入，5.5 pts）→ ② 推进其余 Bonus（Cache `1.5` / UTF-8 中文校验 `1.5` / Validator `1.5`）。
+- **纯 C++ 核心系统 + 跨平台 Electron / OpenAPI GUI Bonus（5.5 pts）已全链路落地并全绿**：
+  - 核心主体保持 **120 / 120 单元测试**、**11 / 11 集成测试**、**209 / 209 公开 E2E 测试（100 / 100 分）** 与 OJ 离线 Release 构建全通（运行期 14 文件 `≤ 20`）；
+  - GUI 前端 Bonus 闭环交付：定稿 [api/openapi.yaml](../api/openapi.yaml)（18 路由 / 30 Schema）、落地跨平台 `backend/server/` HTTP/JSON 适配层与 **4 / 4 HTTP 契约集成测试**（`ctest --preset server`）、落地 Electron + Vite + React + TypeScript（Project References）+ `openapi-fetch` 桌面端与内置实时 HTTP 监视器，并补齐 [系统安装手册.md](./系统安装手册.md)、[用户手册.md](./用户手册.md)、[frontend/README.md](../frontend/README.md) 与 [总体设计文档.md](./总体设计文档.md)（`v1.7`）。
+- **下一阶段路线**：先消化前后端请求/响应完整链路，再按由易到难顺序推进剩余 3 项 C++ Bonus（**Validator `1.5` → UTF-8 中文输入验证 `1.5` → Cache `1.5`**），冲刺 `10.0 / 10.0 pts` 满分 Bonus。
 
 ---
 
@@ -22,8 +24,8 @@
 | `2026-12-09` | 对齐《标准要求文档》，启动《总体设计文档》 | ✅ 已对齐 | 已同步 [标准要求.md](./标准要求.md)（含 `12.14` 上游金额格式更新）与 [bonus.md](./bonus.md)，[需求分析文档.md](./需求分析文档.md) 升级至 `v1.2`；209 个公开测试点本地解压至 `testcases/`（已 gitignore） |
 | `2026-12-15` | 中期检查（总体设计文档 + 主体构思） | ✅ 已完成 | [总体设计文档.md](./总体设计文档.md) 已持续同步至 `v1.5` 并与当前代码契约对齐，核心主体均已落地过测 |
 | `2026-12-19` | 通过前置作业评测（外存块状链表） | ✅ 已完成 | `FileManager` / `BlockList` / `DataBase` 均已完成（含 `size()` 与双向 `Iterator`），通过 24/24 单元测试及 OJ 全绿验证 |
-| `2026-12-31` | 通过主评测（公开 + 非公开）及 Bonus 交付 | 🟢 主体与日志全绿，进入 Bonus 冲刺 | 单元+集成 **129/129**、公开 E2E **209/209（100/100）** 与 OJ 评测全绿（含完整双表日志与 🎗️ 展示指令，运行期 14 文件 `≤ 20`）；接下来推进 Bonus（Electron GUI `5.5` + Cache `1.5` + UTF-8 `1.5` + Validator `1.5`） |
-| `2027-01-02` | Code Review | ⏳ 待开始 | 保持原子提交、统一风格与 `< 5 MiB` 仓库体积（当前克隆总大小约 `2.3 MiB`） |
+| `2026-12-31` | 通过主评测（公开 + 非公开）及 Bonus 交付 | 🟢 主体 + GUI Bonus 全绿，推进 C++ Bonus | 核心 **120 单测 + 11 集成 + 209/209 E2E** 与 **4/4 HTTP 契约测试**全绿；Electron GUI Bonus（`5.5 pts`）及双手册已落地；接下来按由易到难冲刺 Validator `1.5` → UTF-8 `1.5` → Cache `1.5` |
+| `2027-01-02` | Code Review | ⏳ 待开始 | 保持原子提交、统一风格与 `< 5 MiB` 仓库体积（当前 `.git` + 源码约 `3.4 MiB`） |
 
 ---
 
@@ -75,12 +77,24 @@
   - 完成 `AccountManager`（6 类）与 `BookManager`（4 类）全部 10 种 `BehaviorType` 埋点（`SU`/`LOGOUT` 在变更登录栈前捕获执行者与权限）；
   - 新增 `LogManagerTest`（7 项单测）、同步扩展 `TypesTest`（10 项）与 `BookstoreWorkflowIntegrationTest`（8 项全链路日志/财务集成测），CTest 全量 **130 / 130**（118 单测 + 11 集成测 + 209/209 E2E）在 Debug+ASan/UBSan 与 Release 下全绿；升级 [总体设计文档.md](./总体设计文档.md) 至 `v1.6` 并同步刷新 [总体设计图.drawio](./总体设计图.drawio) 与轻量 SVG。
 
+- **跨平台前后端分离 GUI 前端（Electron + OpenAPI，5.5 pts）与双手册交付（`2026-12-20`）**
+  - **薄只读核心查询接口**：为 `SessionContext` 补充 `session_state() const`、为 `AccountManager` 补充 `list_accounts()`（`{7}`）及对应 Doxygen 注释，补齐 2 项单元测试（单测总数增至 **120 / 120**）；
+  - **OpenAPI 3.0.3 契约与类型生成**：完成 [api/openapi.yaml](../api/openapi.yaml)（18 条路由、30 个 Schema，通过官方 `openapi-generator-cli validate` 零告警校验），通过 `openapi-typescript` 自动生成 [frontend/src/api/schema.d.ts](../frontend/src/api/schema.d.ts)；
+  - **跨平台 C++ HTTP 适配层（`backend/server/`）**：落地 `dto_json.{h,cpp}`（严格剥离 `password`、金额同时输出整数分与两位小数串）、`http_server.{h,cpp}`（单锁串行化、幂等 CORS 防重复头、`BookStoreError` → HTTP 状态码映射、Windows `DELETE` 宏防护、优雅关闭 ~84 ms）与 `main.cpp`（`--host`/`--port`/`--data-dir` 与 `BOOKSTORE_SERVER_READY` 就绪信号）；在 `BOOKSTORE_BUILD_SERVER=ON` 时以 `FetchContent` 引入 `nlohmann/json` (`v3.11.3`) + `cpp-httplib` (`v0.18.3`)，新增 `server-release` 与 `server` 测试 preset；落地 `backend/test/server/http_server_test.cpp` **4 / 4** HTTP 契约集成测试全绿；
+  - **跨平台 Electron 桌面端（`frontend/`）**：基于 Electron + Vite + React + TypeScript（Project References：`tsconfig.json` → `tsconfig.app.json` + `tsconfig.electron.json`）+ Tailwind + `openapi-fetch` 完成跨平台子进程托管（`electron/backend.ts` 实测启动 `417 ms`、优雅关闭 `105 ms`，并在 `package.json` 通过 `overrides.yauzl` 兼容 Node 24.16+/26+）；打磨产品化品牌界面 **「墨韵书局 · Folio Bookstore」**（60 FPS 3D 精装书开卷登录、3D 书架卡片/列表双视图、弹簧滑动导航、全站前端前置校验防止建空书与中文化报错提示、保留可折叠实时 HTTP 交互监视器）；
+  - **配套文档同步**：编写 [系统安装手册.md](./系统安装手册.md)、[用户手册.md](./用户手册.md) 与 [frontend/README.md](../frontend/README.md)，并将 [总体设计文档.md](./总体设计文档.md) 升级至 `v1.7`。
+
 ---
 
 ## 下一步 TODO（Next Up）
 
-1. **[P0 / GUI 前端 Bonus]** 推进前后端分离 GUI 前端设计、`api/openapi.yaml` 契约、`backend/server/` HTTP 适配层（直接复用核心 Manager 与结构化 DTO）及 Electron 前端实现（5.5 pts），配套《系统安装手册》《用户手册》。
-2. **[P1 / 其余 Bonus]** 推进 Cache（1.5）→ UTF-8 中文输入验证（1.5）→ Validator（1.5），冲刺 10.0 / 10.0 pts；可选优化 `backend/test/e2e/run_tests` 按组注册 CTest 用例。
+1. **[P0 / 学习消化] 掌握前后端请求/响应完整链路**：
+   - 运行 `cd frontend && npm run dev` 并打开 **HTTP 监视器**，对照 5 处核心代码走读完整链路：`frontend/electron/{main,backend}.ts`（子进程拉起与端口发现）→ `frontend/electron/preload.ts`（IPC 传递 `apiBaseUrl`）→ `frontend/src/api/client.ts`（`openapi-fetch` 发请求与中间件拦截）→ `frontend/src/{App,pages/BooksPage}.tsx`（状态更新与重绘）↔ `backend/server/{http_server,dto_json}.cpp`（路由分发、JSON 编解码与核心 Manager 调用）。
+2. **[P0 / C++ Bonus 冲刺 — 推荐由易到难顺序，目标 10.0 / 10.0 pts]**：
+   - **第 1 顺位 · Validator（`1.5 pts`，最易 / 零破坏性）**：纯独立 C++20 链式模板头文件（`expect(x).ge(...).And.le(...).Not().toBeOneOf(...)`、`toBe<U>()` 继承检查、`std::basic_string<CharT>` 的 `toBeConsistedOf`/`toMatch`），不触及磁盘引擎、不破坏现有 209/209 E2E，适合先拿稳分与练模板。
+   - **第 2 顺位 · UTF-8 中文输入验证（`1.5 pts`，中等 / 立刻惠及 GUI）**：`types.h` 已提前预留 `FixedStr<241>` 磁盘空间，无需改存储结构；手写 UTF-8 字节流解码器并按 **Unicode 18.0.0** Han Ideographs 区块 + 5 个允许符号更新 `validator` 与 `Parser`，完成后同步放开 `frontend/src/utils/validation.ts`，桌面端即可原生录入中文书名/作者/标签。
+   - **第 3 顺位 · Cache 缓存（`1.5 pts`，最深 / 触及磁盘引擎）**：在 `FileManager`/`BlockList` 路径引入可控内存上限的 LRU + 脏页写回缓存层，重点保证析构刷盘、分裂/合并一致性及不违反「主数据不常驻内存」约束；放在最后用已有全量单测 + 209/209 E2E + `samply` 剖析护航最稳妥。
+3. **[P1 / 工程收尾]** 可选在 GitHub Actions 补充 OpenAPI 校验与前端 `typecheck`/`build` 检查，以及按组注册 E2E CTest 用例。
 
 ---
 
@@ -100,3 +114,4 @@
 | `2026-12-16` – `2026-12-17` | 完成 `SessionContext`、`AccountManager`、`BookManager` 与 `Parser`（账户/图书命令）实现；统一 `Keyword`/`Keywords` 命名与显式 `{}` 初始化；补齐 50 项 `BookManagerTest`、10 项会话/账户单测及 9 项集成测试（全量 **113/113** 通过），修复 Linux GCC `<algorithm>` 头文件使 CI 全绿 |
 | `2026-12-18` | 同步上游 `标准要求.md`（`ca97ffb` 金额输入格式澄清）；升级 SRS 至 `v1.2`、HLD 至 `v1.4` 并更新 draw.io/SVG 架构类图；完成 `BookManager`/`Parser` CLI I/O 解耦与流注入重构，全量测试更新至 **114/114** 通过 |
 | `2026-12-19` | 完成 `BlockList::Iterator::operator--` 及 6 项单测；收敛 `BookManager`/`LogManager` 单逻辑路径前缀；完成 `cli/main.cpp` 装配与 `LogManager` 财务全链路并提交 OJ 评测全绿；随后完成双表日志架构重构（`finance_db_` + `operation_db_` 14 文件）、10 类操作埋点、结构化报表 DTO 与 `Parser` 🎗️ 排版输出，新增 `LogManagerTest` 与全链路日志集成测试实现 **129/129** 单元/集成测试与 **209/209（100/100）** 公开 E2E 全通，同步升级 HLD `v1.6` 与 draw.io/SVG |
+| `2026-12-20` | 补充 `SessionContext::session_state()` 与 `AccountManager::list_accounts()` 注释及单测（单测增至 **120/120**）；定稿 [api/openapi.yaml](../api/openapi.yaml)（OpenAPI 3.0.3，18 路由 / 30 Schema）并生成 [frontend/src/api/schema.d.ts](../frontend/src/api/schema.d.ts)；落地跨平台 `backend/server/` HTTP 适配层（含幂等 CORS 去重）与 **4/4** HTTP 契约集成测试；落地跨平台 Electron 桌面端「墨韵书局 · Folio Bookstore」（`yauzl` 覆盖兼容 Node 26、60 FPS 3D 开卷登录、书架/列表双视图、弹簧滑动导航、全站前端前置校验与内置 HTTP 实时监视器）；编写 [系统安装手册.md](./系统安装手册.md)、[用户手册.md](./用户手册.md)、[frontend/README.md](../frontend/README.md) 并升级 HLD 至 `v1.7` |
