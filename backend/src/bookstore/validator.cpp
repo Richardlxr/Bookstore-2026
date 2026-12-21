@@ -1,12 +1,14 @@
 
 #include "bookstore/validator.h"
 #include "error/error.h"
+#include "utf-8/utf-8.h"
 #include <array>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <sstream>
+#include <string>
 #include <string_view>
 #include <system_error>
 
@@ -44,17 +46,29 @@ bool is_valid_account_text(std::string_view s) noexcept {
 }
 
 bool is_valid_book_text(std::string_view s) noexcept {
-    if (s.empty() || s.size() > 60) {
+    if (s.empty() || s.size() > 60ULL * 4) {
         return false;
     }
 
-    for (char c : s) {
-        if (!is_book_text_char(c)) {
-            return false;
+    if (s.find('\0') != std::string_view::npos || s.find(' ') != std::string_view::npos) {
+        return false;
+    }
+
+    try {
+        utf_8::check_string(std::string(s));
+    } catch (...) {
+        return false;
+    }
+
+    std::size_t count = 0;
+
+    for (unsigned char c : s) {
+        if ((c & 0xC0) != 0x80) {
+            ++count;
         }
     }
 
-    return true;
+    return count <= 60;
 }
 
 bool is_valid_decimal_integer(std::string_view s) noexcept {
@@ -148,9 +162,8 @@ std::int64_t parse_nonnegative_money(std::string_view s) {
 // ==================== Line ====================
 
 bool is_valid_line(std::string_view line) noexcept {
-    // Trailing '\r' should be removed by Parser.
-    for (char c : line) {
-        if (c < 0x20 || c > 0x7E) {
+    for (unsigned char c : line) {
+        if (c < 0x20 || c == 0x7F) {
             return false;
         }
     }
@@ -232,7 +245,7 @@ bool is_valid_keywords(std::string_view s) noexcept {
         const std::string_view keyword =
             s.substr(begin, end == std::string_view::npos ? std::string_view::npos : end - begin);
 
-        if (keyword.empty()) {
+        if (keyword.empty() || count >= MAX_KEYWORD_COUNT) {
             return false;
         }
 

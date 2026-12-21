@@ -703,3 +703,77 @@ TEST_F(BookstoreWorkflowIntegrationTest, FinanceAndAuditReportsAcrossRolesAndRes
     EXPECT_EQ(count_runtime_files(), 14U);
     EXPECT_LE(count_runtime_files(), 20U);
 }
+
+// ==================== UTF-8 Chinese Input End-to-End Workflow ====================
+
+TEST_F(BookstoreWorkflowIntegrationTest, ChineseUtf8CatalogWorkflowAndPersistence) {
+    const std::string biang = "\xF0\xB0\xBB\x9D"; // 𰻝 (U+30EDD, CJK Extension G)
+    const std::string max_60_han = [&]() {
+        std::string s;
+        for (int i = 0; i < 60; ++i) {
+            s += biang;
+        }
+        return s;
+    }();
+    const std::string over_61_han = max_60_han + biang;
+
+    const std::string run1_out =
+        run_cli("su root sjtu\n"
+                "select 978-cn-001\n"
+                "modify -name=\"三体（典藏版）：地球往事—刘慈欣·著\" -author=\"刘慈欣\" "
+                "-keyword=\"科幻|" +
+                biang +
+                "|硬科幻\" -price=59.90\n"
+                "import 3 100.00\n"
+                "select 978-cn-002\n"
+                "modify -name=\"" +
+                max_60_han +
+                "\" -author=\"加西亚·马尔克斯\" -keyword=\"拉美文学\" -price=40.00\n"
+                // Invalid Chinese/UTF-8 inputs must fail cleanly without corrupting catalog.
+                "modify -name=\"" +
+                over_61_han +
+                "\"\n"
+                "modify -name=\"《三体》\"\n"
+                "modify -author=\"こんにちは\"\n"
+                "modify -keyword=\"한국어\"\n"
+                "modify -name=\"\xE4\xB8\"\n"
+                "\x80\n"
+                "register 中文用户 pass123 User\n"
+                "show -name=\"三体（典藏版）：地球往事—刘慈欣·著\"\n"
+                "show -author=\"刘慈欣\"\n"
+                "show -keyword=\"" +
+                biang +
+                "\"\n"
+                "buy 978-cn-001 2\n");
+
+    EXPECT_EQ(run1_out,
+              "Invalid\n"
+              "Invalid\n"
+              "Invalid\n"
+              "Invalid\n"
+              "Invalid\n"
+              "Invalid\n"
+              "Invalid\n"
+              "978-cn-001\t三体（典藏版）：地球往事—刘慈欣·著\t刘慈欣\t科幻|" +
+                  biang +
+                  "|硬科幻\t59.90\t3\n"
+                  "978-cn-001\t三体（典藏版）：地球往事—刘慈欣·著\t刘慈欣\t科幻|" +
+                  biang +
+                  "|硬科幻\t59.90\t3\n"
+                  "978-cn-001\t三体（典藏版）：地球往事—刘慈欣·著\t刘慈欣\t科幻|" +
+                  biang +
+                  "|硬科幻\t59.90\t3\n"
+                  "119.80\n");
+
+    // Verify Chinese records and 240-byte 60-code-point strings persist cleanly across restart.
+    reset_runtime();
+
+    const std::string run2_out = run_cli("su root sjtu\n"
+                                         "show\n");
+
+    EXPECT_EQ(run2_out,
+              "978-cn-001\t三体（典藏版）：地球往事—刘慈欣·著\t刘慈欣\t科幻|" + biang +
+                  "|硬科幻\t59.90\t1\n"
+                  "978-cn-002\t" +
+                  max_60_han + "\t加西亚·马尔克斯\t拉美文学\t40.00\t0\n");
+}

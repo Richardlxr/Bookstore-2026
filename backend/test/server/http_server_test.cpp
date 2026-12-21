@@ -604,3 +604,102 @@ TEST_F(HttpServerContractTest, FinanceAuditAndPersistenceAcrossRestart) {
     EXPECT_FALSE(log_json["operationLogs"].empty());
     EXPECT_EQ(log_json["financeLogs"].size(), 2U);
 }
+
+// ==================== UTF-8 Chinese Books & Percent-Encoded Query Filters ====================
+
+TEST_F(HttpServerContractTest, ChineseUtf8BooksAndPercentEncodedQueries) {
+    auto client = make_client();
+
+    ASSERT_EQ(client
+                  .Post("/api/v1/session/login",
+                        json{{"userId", "root"}, {"password", "sjtu"}}.dump(),
+                        "application/json")
+                  ->status,
+              200);
+
+    // Select a book and update metadata with Chinese Han ideographs, 4-byte Ext G '𰻝',
+    // and all 5 allowed special symbols ('·', '—', '（', '）', '：').
+    const std::string biang = "\xF0\xB0\xBB\x9D";
+    const std::string cn_name = "三体（典藏版）：地球往事—刘慈欣·著";
+    const std::string cn_author = "刘慈欣";
+    const std::string cn_keywords = "科幻|" + biang + "|硬科幻";
+
+    ASSERT_EQ(client
+                  .Post("/api/v1/session/selected-book",
+                        json{{"isbn", "978-cn-http"}}.dump(),
+                        "application/json")
+                  ->status,
+              200);
+
+    auto mod = client.Patch(
+        "/api/v1/books/selected",
+        json{
+            {"name", cn_name}, {"author", cn_author}, {"keywords", cn_keywords}, {"price", "68.00"}}
+            .dump(),
+        "application/json");
+    ASSERT_TRUE(mod);
+    EXPECT_EQ(mod->status, 200);
+    const auto mod_json = parse_body(mod);
+    EXPECT_EQ(mod_json["name"], cn_name);
+    EXPECT_EQ(mod_json["author"], cn_author);
+    EXPECT_EQ(mod_json["keywords"], cn_keywords);
+    EXPECT_EQ(mod_json["keywordList"], json::array({"科幻", biang, "硬科幻"}));
+
+    // Percent-encoded UTF-8 query filters for name, author, and 4-byte keyword.
+    auto by_name = client.Get(httplib::append_query_params("/api/v1/books", {{"name", cn_name}}));
+    ASSERT_TRUE(by_name);
+    EXPECT_EQ(by_name->status, 200);
+    ASSERT_EQ(parse_body(by_name)["total"], 1);
+    EXPECT_EQ(parse_body(by_name)["books"][0]["isbn"], "978-cn-http");
+
+    auto by_author =
+        client.Get(httplib::append_query_params("/api/v1/books", {{"author", cn_author}}));
+    ASSERT_TRUE(by_author);
+    EXPECT_EQ(by_author->status, 200);
+    ASSERT_EQ(parse_body(by_author)["total"], 1);
+
+    auto by_kw = client.Get(httplib::append_query_params("/api/v1/books", {{"keyword", biang}}));
+    ASSERT_TRUE(by_kw);
+    EXPECT_EQ(by_kw->status, 200);
+    ASSERT_EQ(parse_body(by_kw)["total"], 1);
+
+    // 60 four-byte Han code points (240 UTF-8 bytes) accepted; 61 rejected with 400.
+    std::string sixty_biang;
+    for (int i = 0; i < 60; ++i) {
+        sixty_biang += biang;
+    }
+    auto ok_60 = client.Patch(
+        "/api/v1/books/selected", json{{"name", sixty_biang}}.dump(), "application/json");
+    ASSERT_TRUE(ok_60);
+    EXPECT_EQ(ok_60->status, 200);
+    EXPECT_EQ(parse_body(ok_60)["name"], sixty_biang);
+
+    auto bad_61 = client.Patch(
+        "/api/v1/books/selected", json{{"name", sixty_biang + biang}}.dump(), "application/json");
+    ASSERT_TRUE(bad_61);
+    EXPECT_EQ(bad_61->status, 400);
+
+    // Disallowed punctuation, non-Han scripts, spaces, and Chinese account IDs return 400.
+    EXPECT_EQ(
+        client
+            .Patch("/api/v1/books/selected", json{{"name", "《三体》"}}.dump(), "application/json")
+            ->status,
+        400);
+    EXPECT_EQ(client
+                  .Patch("/api/v1/books/selected",
+                         json{{"author", "こんにちは"}}.dump(),
+                         "application/json")
+                  ->status,
+              400);
+    EXPECT_EQ(
+        client.Patch("/api/v1/books/selected", json{{"name", "三体 2"}}.dump(), "application/json")
+            ->status,
+        400);
+    EXPECT_EQ(
+        client
+            .Post("/api/v1/accounts/register",
+                  json{{"userId", "中文账号"}, {"password", "pass1"}, {"username", "User"}}.dump(),
+                  "application/json")
+            ->status,
+        400);
+}

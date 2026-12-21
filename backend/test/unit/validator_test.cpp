@@ -10,6 +10,19 @@
 using namespace bookstore::validator;
 using bookstore::BookStoreError;
 
+namespace {
+
+std::string repeat_str(std::string_view unit, std::size_t count) {
+    std::string out;
+    out.reserve(unit.size() * count);
+    for (std::size_t i = 0; i < count; ++i) {
+        out.append(unit);
+    }
+    return out;
+}
+
+} // namespace
+
 // ==================== Line ====================
 
 TEST(ValidatorTest, Line) {
@@ -17,12 +30,13 @@ TEST(ValidatorTest, Line) {
     EXPECT_TRUE(is_valid_line("show"));
     EXPECT_TRUE(is_valid_line("  show  "));
     EXPECT_TRUE(is_valid_line(" !~"));
+    EXPECT_TRUE(is_valid_line("modify -name=\"三体（精装）：地球往事—刘慈欣·著\""));
+    EXPECT_TRUE(is_valid_line("show -name=\"\xF0\xB0\xBB\x9D\"")); // 𰻝 (U+30EDD)
 
     EXPECT_FALSE(is_valid_line("show\t"));
     EXPECT_FALSE(is_valid_line("show\r"));
     EXPECT_FALSE(is_valid_line("show\n"));
     EXPECT_FALSE(is_valid_line("\x7F"));
-    EXPECT_FALSE(is_valid_line("中文"));
     EXPECT_FALSE(is_valid_line(std::string_view("a\0b", 3)));
 }
 
@@ -39,6 +53,7 @@ TEST(ValidatorTest, UserID) {
     EXPECT_FALSE(is_valid_user_id("user-name"));
     EXPECT_FALSE(is_valid_user_id("user name"));
     EXPECT_FALSE(is_valid_user_id("user@name"));
+    EXPECT_FALSE(is_valid_user_id("中文"));
     EXPECT_FALSE(is_valid_user_id(std::string_view("a\0b", 3)));
 }
 
@@ -51,6 +66,7 @@ TEST(ValidatorTest, Password) {
     EXPECT_FALSE(is_valid_password(std::string(31, 'a')));
     EXPECT_FALSE(is_valid_password("abc!"));
     EXPECT_FALSE(is_valid_password("abc def"));
+    EXPECT_FALSE(is_valid_password("密码"));
 }
 
 TEST(ValidatorTest, Username) {
@@ -90,17 +106,37 @@ TEST(ValidatorTest, ISBN) {
     EXPECT_FALSE(is_valid_isbn(std::string(21, '1')));
     EXPECT_FALSE(is_valid_isbn("ISBN 123"));
     EXPECT_FALSE(is_valid_isbn("ISBN\t123"));
+    EXPECT_FALSE(is_valid_isbn("书号123"));
 }
 
 TEST(ValidatorTest, BookName) {
     EXPECT_TRUE(is_valid_book_name("C++Primer"));
     EXPECT_TRUE(is_valid_book_name("C++-Primer"));
     EXPECT_TRUE(is_valid_book_name(std::string(60, 'a')));
+    EXPECT_TRUE(is_valid_book_name("三体"));
+    EXPECT_TRUE(is_valid_book_name("三体（典藏版）：地球往事—刘慈欣·著"));
+    EXPECT_TRUE(is_valid_book_name("\xF0\xB0\xBB\x9D")); // 𰻝 (U+30EDD, Ext G)
+    EXPECT_TRUE(is_valid_book_name("\xF0\xB2\x8E\xB0")); // Ext J (U+323B0)
+
+    // Code-point length limit is 60 (1 Han/symbol = 1 char regardless of UTF-8 byte length).
+    EXPECT_TRUE(is_valid_book_name(repeat_str("汉", 60)));
+    EXPECT_FALSE(is_valid_book_name(repeat_str("汉", 61)));
+    EXPECT_TRUE(is_valid_book_name(repeat_str("\xF0\xB0\xBB\x9D", 60)));
+    EXPECT_FALSE(is_valid_book_name(repeat_str("\xF0\xB0\xBB\x9D", 61)));
 
     EXPECT_FALSE(is_valid_book_name(""));
     EXPECT_FALSE(is_valid_book_name(std::string(61, 'a')));
     EXPECT_FALSE(is_valid_book_name("C++ Primer"));
     EXPECT_FALSE(is_valid_book_name("C++\"Primer"));
+    EXPECT_FALSE(is_valid_book_name("三体 2"));
+    EXPECT_FALSE(is_valid_book_name("《三体》"));
+    EXPECT_FALSE(is_valid_book_name("三体，续集"));
+    EXPECT_FALSE(is_valid_book_name("こんにちは"));
+    EXPECT_FALSE(is_valid_book_name("한국어"));
+    EXPECT_FALSE(is_valid_book_name("Book\xF0\x9F\x98\x80")); // 😀
+    EXPECT_FALSE(is_valid_book_name("\xE4\xB8"));             // Truncated UTF-8
+    EXPECT_FALSE(is_valid_book_name("\xC0\xAF"));             // Overlong UTF-8
+    EXPECT_FALSE(is_valid_book_name("\xED\xA0\x80"));         // Surrogate
     EXPECT_FALSE(is_valid_book_name(std::string_view("a\0b", 3)));
 }
 
@@ -108,23 +144,41 @@ TEST(ValidatorTest, Author) {
     EXPECT_TRUE(is_valid_author("Author"));
     EXPECT_TRUE(is_valid_author("Author_123"));
     EXPECT_TRUE(is_valid_author(std::string(60, 'a')));
+    EXPECT_TRUE(is_valid_author("刘慈欣"));
+    EXPECT_TRUE(is_valid_author("加西亚·马尔克斯"));
+    EXPECT_TRUE(is_valid_author("作者（译）—编：注"));
+    EXPECT_TRUE(is_valid_author("\xF0\xB0\xBB\x9D"));
+    EXPECT_TRUE(is_valid_author(repeat_str("字", 60)));
+    EXPECT_FALSE(is_valid_author(repeat_str("字", 61)));
 
     EXPECT_FALSE(is_valid_author(""));
     EXPECT_FALSE(is_valid_author(std::string(61, 'a')));
     EXPECT_FALSE(is_valid_author("Author Name"));
     EXPECT_FALSE(is_valid_author("Author\"Name"));
+    EXPECT_FALSE(is_valid_author("村上春树、东野圭吾"));
+    EXPECT_FALSE(is_valid_author("あいう"));
+    EXPECT_FALSE(is_valid_author("\xF0\xB0\xBB")); // Truncated UTF-8
 }
 
 TEST(ValidatorTest, Keyword) {
     EXPECT_TRUE(is_valid_keyword("C++"));
     EXPECT_TRUE(is_valid_keyword("Math"));
     EXPECT_TRUE(is_valid_keyword(std::string(60, 'a')));
+    EXPECT_TRUE(is_valid_keyword("科幻"));
+    EXPECT_TRUE(is_valid_keyword("经典·文学"));
+    EXPECT_TRUE(is_valid_keyword("\xF0\xB0\xBB\x9D"));
+    EXPECT_TRUE(is_valid_keyword(repeat_str("\xF0\xB0\xBB\x9D", 60)));
+    EXPECT_FALSE(is_valid_keyword(repeat_str("\xF0\xB0\xBB\x9D", 61)));
 
     EXPECT_FALSE(is_valid_keyword(""));
     EXPECT_FALSE(is_valid_keyword(std::string(61, 'a')));
     EXPECT_FALSE(is_valid_keyword("C++|Math"));
+    EXPECT_FALSE(is_valid_keyword("科幻|文学"));
     EXPECT_FALSE(is_valid_keyword("C++ Math"));
     EXPECT_FALSE(is_valid_keyword("C++\"Math"));
+    EXPECT_FALSE(is_valid_keyword("科幻，小说"));
+    EXPECT_FALSE(is_valid_keyword("カタカナ"));
+    EXPECT_FALSE(is_valid_keyword("\xC2")); // Truncated UTF-8
 }
 
 TEST(ValidatorTest, Keywords) {
@@ -133,6 +187,7 @@ TEST(ValidatorTest, Keywords) {
     EXPECT_TRUE(is_valid_keywords("abc|abcd"));
     EXPECT_TRUE(is_valid_keywords("abc|ABC"));
     EXPECT_TRUE(is_valid_keywords(std::string(60, 'a')));
+    EXPECT_TRUE(is_valid_keywords("科幻|硬科幻|\xF0\xB0\xBB\x9D|经典·译本"));
 
     // Empty segments.
     EXPECT_FALSE(is_valid_keywords(""));
@@ -140,14 +195,19 @@ TEST(ValidatorTest, Keywords) {
     EXPECT_FALSE(is_valid_keywords("|abc"));
     EXPECT_FALSE(is_valid_keywords("abc|"));
     EXPECT_FALSE(is_valid_keywords("abc||def"));
+    EXPECT_FALSE(is_valid_keywords("科幻|"));
 
     // Duplicate keywords.
     EXPECT_FALSE(is_valid_keywords("abc|abc"));
     EXPECT_FALSE(is_valid_keywords("abc|def|abc"));
+    EXPECT_FALSE(is_valid_keywords("科幻|文学|科幻"));
 
     // Invalid characters and length.
     EXPECT_FALSE(is_valid_keywords("abc|d ef"));
     EXPECT_FALSE(is_valid_keywords("abc|d\"ef"));
+    EXPECT_FALSE(is_valid_keywords("科幻|あいう"));
+    EXPECT_FALSE(is_valid_keywords("科幻|文学。"));
+    EXPECT_FALSE(is_valid_keywords("科幻|\xE4\xB8"));
     EXPECT_FALSE(is_valid_keywords(std::string(61, 'a')));
 }
 
@@ -173,6 +233,14 @@ TEST(ValidatorTest, KeywordsCapacityBoundary) {
     // 61 characters: exceeds maximum length.
     keywords += 'b';
     EXPECT_FALSE(is_valid_keywords(keywords));
+
+    // 30 distinct single-Han-character keywords = 59 code points (119 bytes).
+    const std::string chinese_59 = "一|二|三|四|五|六|七|八|九|十|"
+                                   "甲|乙|丙|丁|戊|己|庚|辛|壬|癸|"
+                                   "子|丑|寅|卯|辰|巳|午|未|申|酉";
+    EXPECT_TRUE(is_valid_keywords(chinese_59));
+    EXPECT_TRUE(is_valid_keywords(chinese_59 + "戌"));    // 60 code points
+    EXPECT_FALSE(is_valid_keywords(chinese_59 + "戌亥")); // 61 code points
 }
 
 // ==================== Integer ====================

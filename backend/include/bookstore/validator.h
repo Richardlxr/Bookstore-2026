@@ -16,10 +16,12 @@ bool have_no_extra_args(std::istringstream& ss);
 // ==================== Line ====================
 
 /**
- * @brief Validate that an input line contains only printable ASCII characters ([0x20, 0x7E])
+ * @brief Validate that an input line contains no ASCII control characters (< 0x20 or 0x7F)
+ *
+ * UTF-8 byte-sequence validity and field character sets are enforced by field-level validators.
  *
  * @param line Input line with any trailing '\r' already stripped
- * @return true if every character is printable ASCII (including space), false otherwise
+ * @return true if no ASCII control characters are present, false otherwise
  */
 bool is_valid_line(std::string_view line) noexcept;
 
@@ -68,33 +70,36 @@ bool is_valid_privilege(std::string_view s) noexcept;
 bool is_valid_isbn(std::string_view s) noexcept;
 
 /**
- * @brief Validate a book name (1-60 visible ASCII characters excluding '"')
+ * @brief Validate a book name (1-60 Unicode characters: visible non-quote ASCII, Unicode 18.0 Han
+ *        Ideographs, or allowed symbols '·', '—', '（', '）', '：')
  *
- * @param s Candidate book name string
+ * @param s Candidate UTF-8 book name string
  * @return true if valid, false otherwise
  */
 bool is_valid_book_name(std::string_view s) noexcept;
 
 /**
- * @brief Validate a book author name (1-60 visible ASCII characters excluding '"')
+ * @brief Validate a book author name (1-60 Unicode characters: visible non-quote ASCII,
+ *        Unicode 18.0 Han Ideographs, or allowed symbols '·', '—', '（', '）', '：')
  *
- * @param s Candidate author string
+ * @param s Candidate UTF-8 author string
  * @return true if valid, false otherwise
  */
 bool is_valid_author(std::string_view s) noexcept;
 
 /**
- * @brief Validate a single book keyword (1-60 visible ASCII characters excluding '"' and '|')
+ * @brief Validate a single book keyword (1-60 allowed book-text characters excluding '|')
  *
- * @param s Candidate single keyword string
+ * @param s Candidate UTF-8 single keyword string
  * @return true if valid, false otherwise
  */
 bool is_valid_keyword(std::string_view s) noexcept;
 
 /**
- * @brief Validate a `|`-delimited keyword list (1-60 chars, no '"', no empty or duplicate segments)
+ * @brief Validate a `|`-delimited keyword list (1-60 allowed book-text characters, no empty or
+ *        duplicate segments)
  *
- * @param s Candidate keyword list string
+ * @param s Candidate UTF-8 keyword list string
  * @return true if valid, false otherwise
  */
 bool is_valid_keywords(std::string_view s) noexcept;
