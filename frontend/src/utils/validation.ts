@@ -5,17 +5,63 @@ function isVisibleAscii(ch: number): boolean {
   return ch >= 0x21 && ch <= 0x7e;
 }
 
+function isAllowedHanCodePoint(cp: number): boolean {
+  return (
+    (cp >= 0x3400 && cp <= 0x4dbf) ||
+    (cp >= 0x4e00 && cp <= 0x9fff) ||
+    (cp >= 0xf900 && cp <= 0xfaff) ||
+    (cp >= 0x20000 && cp <= 0x2a6df) ||
+    (cp >= 0x2a700 && cp <= 0x2ee5f) ||
+    (cp >= 0x2f800 && cp <= 0x2fa1f) ||
+    (cp >= 0x30000 && cp <= 0x3347f)
+  );
+}
+
+function isAllowedBookSpecialSymbol(cp: number): boolean {
+  return (
+    cp === 0x00b7 || // ·
+    cp === 0x2014 || // —
+    cp === 0xff08 || // （
+    cp === 0xff09 || // ）
+    cp === 0xff1a // ：
+  );
+}
+
+function countCodePoints(s: string): number {
+  let count = 0;
+  for (const _ of s) {
+    count++;
+  }
+  return count;
+}
+
 function findInvalidVisibleAsciiReason(s: string, disallowQuote = false): string | null {
-  for (let i = 0; i < s.length; i++) {
-    const code = s.charCodeAt(i);
-    if (code === 0x20 || /\s/.test(s[i])) {
+  for (const ch of s) {
+    const cp = ch.codePointAt(0)!;
+    if (cp === 0x20 || cp === 0x3000 || /\s/.test(ch)) {
       return "不能包含空格或换行符";
     }
-    if (disallowQuote && code === 0x22) {
+    if (disallowQuote && cp === 0x22) {
       return '不能包含英文双引号 "';
     }
-    if (!isVisibleAscii(code)) {
-      return "当前仅支持英文、数字及常见可见符号（暂不支持中文等非 ASCII 字符）";
+    if (!isVisibleAscii(cp)) {
+      return "仅支持英文、数字及常见可见符号（不含中文等非 ASCII 字符）";
+    }
+  }
+  return null;
+}
+
+function findInvalidBookTextReason(s: string): string | null {
+  for (const ch of s) {
+    const cp = ch.codePointAt(0)!;
+    if (cp === 0x20 || cp === 0x3000 || /\s/.test(ch)) {
+      return "不能包含空格或换行符";
+    }
+    if (cp === 0x22) {
+      return '不能包含英文双引号 "';
+    }
+    if (!isVisibleAscii(cp) && !isAllowedHanCodePoint(cp) && !isAllowedBookSpecialSymbol(cp)) {
+      return `包含不支持的字符「${ch}」（支持汉字、英文、数字、常见符号及 · — （ ） ：）`;
     }
   }
   return null;
@@ -79,10 +125,10 @@ export function validateBookName(value: string): string | null {
   if (value.length === 0) {
     return "书名不能为空";
   }
-  if (value.length > 60) {
+  if (countCodePoints(value) > 60) {
     return "书名长度不能超过 60 个字符";
   }
-  const bad = findInvalidVisibleAsciiReason(value, true);
+  const bad = findInvalidBookTextReason(value);
   if (bad) {
     return `书名${bad}`;
   }
@@ -93,10 +139,10 @@ export function validateAuthor(value: string): string | null {
   if (value.length === 0) {
     return "作者不能为空";
   }
-  if (value.length > 60) {
+  if (countCodePoints(value) > 60) {
     return "作者长度不能超过 60 个字符";
   }
-  const bad = findInvalidVisibleAsciiReason(value, true);
+  const bad = findInvalidBookTextReason(value);
   if (bad) {
     return `作者${bad}`;
   }
@@ -107,13 +153,13 @@ export function validateSingleKeyword(value: string): string | null {
   if (value.length === 0) {
     return "请输入主题标签";
   }
-  if (value.length > 60) {
+  if (countCodePoints(value) > 60) {
     return "主题标签长度不能超过 60 个字符";
   }
   if (value.includes("|")) {
     return "按标签检索一次只能输入单个标签，不能包含 |";
   }
-  const bad = findInvalidVisibleAsciiReason(value, true);
+  const bad = findInvalidBookTextReason(value);
   if (bad) {
     return `主题标签${bad}`;
   }
@@ -124,10 +170,10 @@ export function validateKeywords(value: string): string | null {
   if (value.length === 0) {
     return "主题标签不能为空";
   }
-  if (value.length > 60) {
+  if (countCodePoints(value) > 60) {
     return "主题标签总长度不能超过 60 个字符";
   }
-  const bad = findInvalidVisibleAsciiReason(value, true);
+  const bad = findInvalidBookTextReason(value);
   if (bad) {
     return `主题标签${bad}`;
   }

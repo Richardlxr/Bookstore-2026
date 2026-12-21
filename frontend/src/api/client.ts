@@ -180,13 +180,13 @@ function translateServerError(code: string | undefined, message: string): string
     return "当前尚未登录";
   }
   if (lower.includes("invalid name")) {
-    return "书名格式不符合要求（仅支持 1-60 位不含空格和双引号的可见 ASCII 字符）";
+    return "书名格式不符合要求（1-60 个字符，支持汉字、可见 ASCII 及 · — （ ） ：，不含空格与英文双引号）";
   }
   if (lower.includes("invalid author")) {
-    return "作者格式不符合要求（仅支持 1-60 位不含空格和双引号的可见 ASCII 字符）";
+    return "作者格式不符合要求（1-60 个字符，支持汉字、可见 ASCII 及 · — （ ） ：，不含空格与英文双引号）";
   }
   if (lower.includes("invalid keywords") || lower.includes("invalid keyword")) {
-    return "主题标签格式不符合要求（仅支持可见 ASCII，不含空格、双引号或重复/空段）";
+    return "主题标签格式不符合要求（总长 1-60 个字符，支持汉字、可见 ASCII 及 · — （ ） ：，不含空格、英文双引号或重复/空段）";
   }
   if (lower.includes("invalid isbn")) {
     return "ISBN 格式不符合要求（仅支持 1-20 位不含空格的可见 ASCII 字符）";

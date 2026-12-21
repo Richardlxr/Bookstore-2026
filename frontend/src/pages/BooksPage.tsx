@@ -1026,7 +1026,7 @@ export function BooksPage({ api, session, onSessionChange, onNotify }: BooksPage
                       return next;
                     });
                   }}
-                  placeholder="例如：Introduction_to_Algorithms"
+                  placeholder="例如：三体（典藏版）：地球往事"
                   className={`w-full rounded-xl border px-3.5 py-2 text-sm focus:ring-2 focus:outline-none ${inputBorderClass(Boolean(editErrors.name))}`}
                 />
                 {editErrors.name && <p className="mt-1 text-xs text-rose-600">{editErrors.name}</p>}
@@ -1045,7 +1045,7 @@ export function BooksPage({ api, session, onSessionChange, onNotify }: BooksPage
                       return next;
                     });
                   }}
-                  placeholder="例如：Cormen"
+                  placeholder="例如：刘慈欣"
                   className={`w-full rounded-xl border px-3.5 py-2 text-sm focus:ring-2 focus:outline-none ${inputBorderClass(Boolean(editErrors.author))}`}
                 />
                 {editErrors.author && <p className="mt-1 text-xs text-rose-600">{editErrors.author}</p>}
@@ -1066,7 +1066,7 @@ export function BooksPage({ api, session, onSessionChange, onNotify }: BooksPage
                       return next;
                     });
                   }}
-                  placeholder="例如：algorithms|classic|cs"
+                  placeholder="例如：科幻|硬科幻|经典"
                   className={`w-full rounded-xl border px-3.5 py-2 text-sm focus:ring-2 focus:outline-none ${inputBorderClass(Boolean(editErrors.keywords))}`}
                 />
                 {editErrors.keywords && (
@@ -1277,7 +1277,7 @@ export function BooksPage({ api, session, onSessionChange, onNotify }: BooksPage
                       return next;
                     });
                   }}
-                  placeholder="例如：Clean_Code"
+                  placeholder="例如：百年孤独"
                   className={`w-full rounded-xl border px-3.5 py-2 text-sm focus:ring-2 focus:outline-none ${inputBorderClass(Boolean(createErrors.name))}`}
                 />
                 {createErrors.name && (
@@ -1298,7 +1298,7 @@ export function BooksPage({ api, session, onSessionChange, onNotify }: BooksPage
                       return next;
                     });
                   }}
-                  placeholder="例如：Robert_Martin"
+                  placeholder="例如：加西亚·马尔克斯"
                   className={`w-full rounded-xl border px-3.5 py-2 text-sm focus:ring-2 focus:outline-none ${inputBorderClass(Boolean(createErrors.author))}`}
                 />
                 {createErrors.author && (
@@ -1321,7 +1321,7 @@ export function BooksPage({ api, session, onSessionChange, onNotify }: BooksPage
                       return next;
                     });
                   }}
-                  placeholder="例如：cs|software|classic"
+                  placeholder="例如：文学|经典|魔幻现实主义"
                   className={`w-full rounded-xl border px-3.5 py-2 text-sm focus:ring-2 focus:outline-none ${inputBorderClass(Boolean(createErrors.keywords))}`}
                 />
                 {createErrors.keywords && (
