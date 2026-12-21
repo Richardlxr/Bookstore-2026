@@ -8,11 +8,12 @@
 
 ## 当前焦点（In Progress）
 
-- **纯 C++ 核心系统 + Electron/OpenAPI GUI（`5.5 pts`）+ Validator（`1.5 pts`）已落地并全绿（当前已完成 `7.0 / 10.0 pts` Bonus）**：
-  - 核心主体 + Validator 保持 **132 / 132 单元测试**、**11 / 11 集成测试**、**209 / 209 公开 E2E 测试（100 / 100 分）** 与 OJ 离线 Release 构建全通（运行期 14 文件 `≤ 20`）；
-  - GUI 前端 Bonus 闭环交付：定稿 [api/openapi.yaml](../api/openapi.yaml)（18 路由 / 30 Schema）、落地跨平台 `backend/server/` HTTP/JSON 适配层与 **4 / 4 HTTP 契约集成测试**（`ctest --preset server`）、落地 Electron + Vite + React + TypeScript（Project References）+ `openapi-fetch` 桌面端与内置实时 HTTP 监视器，并补齐 [系统安装手册.md](./系统安装手册.md)、[用户手册.md](./用户手册.md) 与 [frontend/README.md](../frontend/README.md)；
-  - Validator Bonus 独立落地：新增单头文件 C++20 模板模块 [backend/include/validator/expect.h](../backend/include/validator/expect.h)（`namespace validation`）与 **12 / 12** `ExpectTest` 契约单测及编译期概念校验，并同步升级 [总体设计文档.md](./总体设计文档.md) 至 `v1.8`。
-- **下一阶段路线**：消化前后端请求/响应完整链路，并推进剩余 2 项 C++ Bonus（**UTF-8 中文输入验证 `1.5` → Cache `1.5`**），冲刺 `10.0 / 10.0 pts` 满分 Bonus。
+- **纯 C++ 核心系统 + Electron/OpenAPI GUI（`5.5 pts`）+ Validator（`1.5 pts`）+ UTF-8 中文输入验证（`1.5 pts`）已落地并全绿（当前已完成 `8.5 / 10.0 pts` Bonus）**：
+  - 核心主体 + Bonus 保持 **137 / 137 单元测试**、**12 / 12 集成测试**、**5 / 5 HTTP 契约测试**、**209 / 209 公开 E2E 测试（100 / 100 分）** 与 OJ 离线 Release 构建全通（运行期 14 文件 `≤ 20`）；
+  - GUI 前端 Bonus 闭环交付：定稿 [api/openapi.yaml](../api/openapi.yaml)（18 路由 / 30 Schema）、落地跨平台 `backend/server/` HTTP/JSON 适配层与 Electron + Vite + React + TypeScript（Project References）桌面端及内置实时 HTTP 监视器，并补齐 [系统安装手册.md](./系统安装手册.md)、[用户手册.md](./用户手册.md) 与 [frontend/README.md](../frontend/README.md)；
+  - Validator Bonus 独立落地：新增单头文件 C++20 模板模块 [backend/include/validator/expect.h](../backend/include/validator/expect.h)（`namespace validation`）与 **12 / 12** `ExpectTest` 契约单测及编译期概念校验；
+  - UTF-8 中文输入验证 Bonus 全栈落地：新增手写 UTF-8 / Unicode 18.0.0 模块 [backend/include/utf-8/utf-8.h](../backend/include/utf-8/utf-8.h) + [backend/src/utf-8/utf-8.cpp](../backend/src/utf-8/utf-8.cpp) 并接入 `bookstore::validator`，同步完成 Electron 前端中文表单校验与示例适配，升级 [总体设计文档.md](./总体设计文档.md) 至 `v1.9`。
+- **下一阶段路线**：消化前后端请求/响应完整链路，并冲刺最后 1 项 Bonus（**Cache 缓存 `1.5 pts`**），达成 **`10.0 / 10.0 pts`** 满分 Bonus。
 
 ---
 
@@ -25,7 +26,7 @@
 | `2026-12-09` | 对齐《标准要求文档》，启动《总体设计文档》 | ✅ 已对齐 | 已同步 [标准要求.md](./标准要求.md)（含 `12.14` 上游金额格式更新）与 [bonus.md](./bonus.md)，[需求分析文档.md](./需求分析文档.md) 升级至 `v1.2`；209 个公开测试点本地解压至 `testcases/`（已 gitignore） |
 | `2026-12-15` | 中期检查（总体设计文档 + 主体构思） | ✅ 已完成 | [总体设计文档.md](./总体设计文档.md) 已持续同步至 `v1.5` 并与当前代码契约对齐，核心主体均已落地过测 |
 | `2026-12-19` | 通过前置作业评测（外存块状链表） | ✅ 已完成 | `FileManager` / `BlockList` / `DataBase` 均已完成（含 `size()` 与双向 `Iterator`），通过 24/24 单元测试及 OJ 全绿验证 |
-| `2026-12-31` | 通过主评测（公开 + 非公开）及 Bonus 交付 | 🟢 主体 + GUI + Validator 全绿，推进剩余 2 项 C++ Bonus | 核心 **132 单测 + 11 集成 + 209/209 E2E** 与 **4/4 HTTP 契约测试**全绿；GUI（`5.5 pts`）与 Validator（`1.5 pts`）已落地；接下来冲刺 UTF-8 `1.5` → Cache `1.5` |
+| `2026-12-31` | 通过主评测（公开 + 非公开）及 Bonus 交付 | 🟢 已完成 `8.5 / 10.0` Bonus，冲刺最后 1 项 Cache | 核心 **137 单测 + 12 集成 + 5 HTTP 契约 + 209/209 E2E** 全绿；GUI（`5.5`）、Validator（`1.5`）、UTF-8（`1.5`）均已全栈落地；剩余 Cache `1.5` |
 | `2027-01-02` | Code Review | ⏳ 待开始 | 保持原子提交、统一风格与 `< 5 MiB` 仓库体积（当前 `.git` + 源码约 `3.4 MiB`） |
 
 ---
@@ -87,6 +88,10 @@
 - **通用 C++20 链式参数校验器 Validator Bonus（`1.5 pts`，`2026-12-21`）**
   - **独立单头文件实现**：新建 [backend/include/validator/expect.h](../backend/include/validator/expect.h)（采用独立 `namespace validation` 与 `detail` 子命名空间，避免与 `bookstore::validator` 发生遮蔽），实现公开异常 `ValidationError`、`detail::Validator<T>` 与 `validation::expect(data)`，完整覆盖 `ge`/`le`/`toBe(v)`、变参折叠表达式 `toBeOneOf`、持续生效的 `Not()` 与自引用无括号连词 `And`/`Or`/`but`、`toBe<U>()` 编译期 `std::is_base_of_v` 拦截 + 运行期 `dynamic_cast`，以及通过 `detail::is_basic_string<T>` + C++20 `requires` 严格限定于 `std::basic_string<CharT, Traits, Alloc>` 的 `toBeConsistedOf`/`toMatch`；
   - **全量契约验证与文档对齐**：新增 [backend/test/unit/expect_test.cpp](../backend/test/unit/expect_test.cpp)（12 组运行期单测 + C++20 `concept` 编译期静态断言，并通过全部负向编译期探针验证），单元测试增至 **132 / 132** 全绿，同步升级 [总体设计文档.md](./总体设计文档.md) 至 `v1.8`。
+- **UTF-8 中文输入验证 Bonus（`1.5 pts`，`2026-12-21`）与 GUI 前端中文全栈适配**
+  - **手写 UTF-8 与 Unicode 18.0.0 校验模块**：新增声明/实现分离的 [backend/include/utf-8/utf-8.h](../backend/include/utf-8/utf-8.h) 与 [backend/src/utf-8/utf-8.cpp](../backend/src/utf-8/utf-8.cpp)（`namespace utf_8`），手写 1~4 字节 UTF-8 前缀/续字节解包与 RFC 3629 过长编码/UTF-16 代理区/超 `U+10FFFF` 拦截，覆盖 Unicode 18.0.0 全部 Han Ideographs 区块（含 Ext G「𰻝」`U+30EDD` 与 Ext J `U+323B0..U+3347F`）及 5 个允许符号（`·`、`—`、`（`、`）`、`：`）；
+  - **接入核心业务校验**：更新 [backend/src/bookstore/validator.cpp](../backend/src/bookstore/validator.cpp) 与 [validator.h](../backend/include/bookstore/validator.h) 注释（`is_valid_line` 过滤控制字符，`is_valid_book_text` 拒绝空格与 `\0` 并按 Unicode 字符数限制 `≤ 60`，直接复用预留的 `FixedStr<241>` 零磁盘布局变动；账户字段与 `ISBN` 保持纯 ASCII）；
+  - **前端同步适配与全栈测试**：同步升级 [frontend/src/utils/validation.ts](../frontend/src/utils/validation.ts)（按码点计数校验 Unicode 18.0 汉字与 5 符号）、[frontend/src/api/client.ts](../frontend/src/api/client.ts) 与 [frontend/src/pages/BooksPage.tsx](../frontend/src/pages/BooksPage.tsx) 中文占位示例；新增 [backend/test/unit/utf8_test.cpp](../backend/test/unit/utf8_test.cpp)（5 组单测）、扩充 [validator_test.cpp](../backend/test/unit/validator_test.cpp)、新增 `ChineseUtf8CatalogWorkflowAndPersistence` 集成测与 `ChineseUtf8BooksAndPercentEncodedQueries` HTTP 契约测，全量 **137 单测 + 12 集成 + 5 HTTP 契约 + 209/209 公开 E2E** 全绿，同步更新 [用户手册.md](./用户手册.md) 与 [总体设计文档.md](./总体设计文档.md)（`v1.9`）。
 
 ---
 
@@ -94,9 +99,8 @@
 
 1. **[P0 / 学习消化] 掌握前后端请求/响应完整链路**：
    - 运行 `cd frontend && npm run dev` 并打开 **HTTP 监视器**，对照 5 处核心代码走读完整链路：`frontend/electron/{main,backend}.ts`（子进程拉起与端口发现）→ `frontend/electron/preload.ts`（IPC 传递 `apiBaseUrl`）→ `frontend/src/api/client.ts`（`openapi-fetch` 发请求与中间件拦截）→ `frontend/src/{App,pages/BooksPage}.tsx`（状态更新与重绘）↔ `backend/server/{http_server,dto_json}.cpp`（路由分发、JSON 编解码与核心 Manager 调用）。
-2. **[P0 / C++ Bonus 冲刺 — 剩余 2 项，目标 10.0 / 10.0 pts]**：
-   - **第 1 顺位 · UTF-8 中文输入验证（`1.5 pts`，中等 / 立刻惠及 GUI）**：`types.h` 已提前预留 `FixedStr<241>` 磁盘空间，无需改存储结构；手写 UTF-8 字节流解码器并按 **Unicode 18.0.0** Han Ideographs 区块 + 5 个允许符号更新 `validator` 与 `Parser`，完成后同步放开 `frontend/src/utils/validation.ts`，桌面端即可原生录入中文书名/作者/标签。
-   - **第 2 顺位 · Cache 缓存（`1.5 pts`，最深 / 触及磁盘引擎）**：在 `FileManager`/`BlockList` 路径引入可控内存上限的 LRU + 脏页写回缓存层，重点保证析构刷盘、分裂/合并一致性及不违反「主数据不常驻内存」约束；放在最后用已有全量单测 + 209/209 E2E + `samply` 剖析护航最稳妥。
+2. **[P0 / 最终 Bonus 冲刺 — 剩余 1 项，目标 10.0 / 10.0 pts]**：
+   - **Cache 缓存（`1.5 pts`）**：在 `FileManager`/`BlockList` 路径引入可控内存上限的 LRU + 脏页写回缓存层，重点保证析构刷盘、分裂/合并一致性及不违反「主数据不常驻内存」约束；配合已有全量单测 + 209/209 E2E + `samply` 火焰图验证性能提升。
 3. **[P1 / 工程收尾]** 可选在 GitHub Actions 补充 OpenAPI 校验与前端 `typecheck`/`build` 检查，以及按组注册 E2E CTest 用例。
 
 ---
@@ -118,4 +122,4 @@
 | `2026-12-18` | 同步上游 `标准要求.md`（`ca97ffb` 金额输入格式澄清）；升级 SRS 至 `v1.2`、HLD 至 `v1.4` 并更新 draw.io/SVG 架构类图；完成 `BookManager`/`Parser` CLI I/O 解耦与流注入重构，全量测试更新至 **114/114** 通过 |
 | `2026-12-19` | 完成 `BlockList::Iterator::operator--` 及 6 项单测；收敛 `BookManager`/`LogManager` 单逻辑路径前缀；完成 `cli/main.cpp` 装配与 `LogManager` 财务全链路并提交 OJ 评测全绿；随后完成双表日志架构重构（`finance_db_` + `operation_db_` 14 文件）、10 类操作埋点、结构化报表 DTO 与 `Parser` 🎗️ 排版输出，新增 `LogManagerTest` 与全链路日志集成测试实现 **129/129** 单元/集成测试与 **209/209（100/100）** 公开 E2E 全通，同步升级 HLD `v1.6` 与 draw.io/SVG |
 | `2026-12-20` | 补充 `SessionContext::session_state()` 与 `AccountManager::list_accounts()` 注释及单测（单测增至 **120/120**）；定稿 [api/openapi.yaml](../api/openapi.yaml)（OpenAPI 3.0.3，18 路由 / 30 Schema）并生成 [frontend/src/api/schema.d.ts](../frontend/src/api/schema.d.ts)；落地跨平台 `backend/server/` HTTP 适配层（含幂等 CORS 去重）与 **4/4** HTTP 契约集成测试；落地跨平台 Electron 桌面端「墨韵书局 · Folio Bookstore」（`yauzl` 覆盖兼容 Node 26、60 FPS 3D 开卷登录、书架/列表双视图、弹簧滑动导航、全站前端前置校验与内置 HTTP 实时监视器）；编写 [系统安装手册.md](./系统安装手册.md)、[用户手册.md](./用户手册.md)、[frontend/README.md](../frontend/README.md) 并升级 HLD 至 `v1.7` |
-| `2026-12-21` | 完成独立通用 C++20 链式校验器 Validator Bonus（`1.5 pts`）：落地 [backend/include/validator/expect.h](../backend/include/validator/expect.h)（`namespace validation`、`ValidationError`、`detail::Validator<T>`、`expect(...)`、`requires is_basic_string<T>::value` 声明级约束与 Doxygen 注释）与 [backend/test/unit/expect_test.cpp](../backend/test/unit/expect_test.cpp)（12 组单测 + 编译期概念静态断言，全量单测增至 **132/132**，连同 11 集成测、4 HTTP 契约测与 Release `./code` 全绿）；同步升级 [总体设计文档.md](./总体设计文档.md) 至 `v1.8` |
+| `2026-12-21` | 完成独立通用 C++20 链式校验器 Validator Bonus（`1.5 pts`）：落地 [backend/include/validator/expect.h](../backend/include/validator/expect.h)（`namespace validation`、`ValidationError`、`detail::Validator<T>`、`expect(...)`、`requires is_basic_string<T>::value` 声明级约束与 Doxygen 注释）与 [backend/test/unit/expect_test.cpp](../backend/test/unit/expect_test.cpp)（12 组单测 + 编译期概念静态断言，全量单测增至 **132/132**，连同 11 集成测、4 HTTP 契约测与 Release `./code` 全绿）；随后完成手写 UTF-8 / Unicode 18.0.0 中文输入验证 Bonus（`1.5 pts`）：落地 `backend/{include,src}/utf-8/utf-8.{h,cpp}`、接入 `bookstore::validator` 并同步适配 Electron 前端中文校验与交互，补齐 `utf8_test.cpp`、中文集成测与第 5 组 HTTP 契约测，全量 **137 单测 + 12 集成 + 5 HTTP 契约 + 209/209 E2E** 全绿，同步升级 [总体设计文档.md](./总体设计文档.md) 至 `v1.9` 并更新 [用户手册.md](./用户手册.md) |
