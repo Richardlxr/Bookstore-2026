@@ -5,7 +5,9 @@
 #include <fstream>
 #include <gtest/gtest.h>
 #include <ios>
+#include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -1185,4 +1187,279 @@ TEST_F(BlockListTest, IteratorDecrementSingleEntryBlocks) {
         EXPECT_EQ(prev_key, snapshot->key);
     }
     EXPECT_EQ(expected_reverse, postfix_keys);
+}
+
+TEST_F(BlockListTest, SingleEntryInsertFlushReopenAndEraseToEmpty) {
+    const Data<int, int> first_entry(10, 100);
+    const Data<int, int> second_entry(20, 200);
+
+    // Insert a single entry into an empty BlockList and flush explicitly.
+    {
+        database::BlockList<int, int, 4> list(metadata_path_, data_path_);
+        list.insert(first_entry);
+
+        ASSERT_EQ(1u, list.size());
+        EXPECT_TRUE(list.exist(first_entry));
+        EXPECT_EQ((std::vector<int>{100}), list.find(10));
+
+        auto it = list.begin();
+        ASSERT_NE(it, list.end());
+        EXPECT_EQ(10, it->key);
+        EXPECT_EQ(100, it->value);
+        ++it;
+        EXPECT_EQ(it, list.end());
+
+        list.flush();
+    }
+
+    // Reopen, verify the single entry persisted, then erase back to empty and rely on destructor.
+    {
+        database::BlockList<int, int, 4> list(metadata_path_, data_path_);
+        ASSERT_EQ(1u, list.size());
+        EXPECT_TRUE(list.exist(first_entry));
+        EXPECT_EQ((std::vector<int>{100}), list.find(10));
+
+        list.erase(first_entry);
+        EXPECT_EQ(0u, list.size());
+        EXPECT_FALSE(list.exist(first_entry));
+        EXPECT_TRUE(list.find(10).empty());
+        EXPECT_EQ(list.begin(), list.end());
+    }
+
+    // Reopen empty BlockList, verify empty state, then insert again and rely on destructor.
+    {
+        database::BlockList<int, int, 4> list(metadata_path_, data_path_);
+        EXPECT_EQ(0u, list.size());
+        EXPECT_FALSE(list.exist(first_entry));
+        EXPECT_TRUE(list.find(10).empty());
+        EXPECT_EQ(list.begin(), list.end());
+
+        list.insert(second_entry);
+        EXPECT_EQ(1u, list.size());
+    }
+
+    // Reopen and verify the newly inserted entry persisted.
+    {
+        database::BlockList<int, int, 4> list(metadata_path_, data_path_);
+        ASSERT_EQ(1u, list.size());
+        EXPECT_FALSE(list.exist(first_entry));
+        EXPECT_TRUE(list.exist(second_entry));
+        EXPECT_EQ((std::vector<int>{200}), list.find(20));
+    }
+}
+
+TEST_F(BlockListTest, EraseWithoutMergePersistsAcrossReadsAndReopen) {
+    {
+        database::BlockList<int, int, 8> list(metadata_path_, data_path_);
+
+        for (int key : {10, 20, 30, 40, 50}) {
+            list.insert(Data<int, int>(key, key * 10));
+        }
+        ASSERT_EQ(1u, database::BlockListTestPeer::block_count(list));
+
+        // Erase a middle entry and the max entry without emptying or merging the block.
+        list.erase(Data<int, int>(30, 300));
+        list.erase(Data<int, int>(50, 500));
+
+        ASSERT_EQ(1u, database::BlockListTestPeer::block_count(list));
+        ASSERT_EQ(3u, list.size());
+        EXPECT_TRUE(list.exist(Data<int, int>(10, 100)));
+        EXPECT_TRUE(list.exist(Data<int, int>(20, 200)));
+        EXPECT_FALSE(list.exist(Data<int, int>(30, 300)));
+        EXPECT_TRUE(list.exist(Data<int, int>(40, 400)));
+        EXPECT_FALSE(list.exist(Data<int, int>(50, 500)));
+
+        std::vector<int> forward_keys;
+        for (const auto& entry : list) {
+            forward_keys.push_back(entry.key);
+        }
+        EXPECT_EQ((std::vector<int>{10, 20, 40}), forward_keys);
+
+        list.flush();
+    }
+
+    {
+        database::BlockList<int, int, 8> reopened(metadata_path_, data_path_);
+        ASSERT_EQ(3u, reopened.size());
+        EXPECT_TRUE(reopened.exist(Data<int, int>(10, 100)));
+        EXPECT_TRUE(reopened.exist(Data<int, int>(20, 200)));
+        EXPECT_FALSE(reopened.exist(Data<int, int>(30, 300)));
+        EXPECT_TRUE(reopened.exist(Data<int, int>(40, 400)));
+        EXPECT_FALSE(reopened.exist(Data<int, int>(50, 500)));
+
+        std::vector<int> forward_keys;
+        for (const auto& entry : reopened) {
+            forward_keys.push_back(entry.key);
+        }
+        EXPECT_EQ((std::vector<int>{10, 20, 40}), forward_keys);
+    }
+}
+
+TEST_F(BlockListTest, FlushPersistsDirtyBlocksBeforeDestruction) {
+    database::BlockList<int, int, 4> list(metadata_path_, data_path_);
+
+    for (int key : {30, 10, 50, 20, 60, 40}) {
+        list.insert(Data<int, int>(key, key * 10));
+    }
+    list.modify(Data<int, int>(20, 200), Data<int, int>(20, 202));
+    list.erase(Data<int, int>(50, 500));
+
+    // Flush while the original instance is still alive, then copy the backing files
+    // into an isolated snapshot to verify disk durability independently of ~BlockList().
+    list.flush();
+
+    const fs::path snap_meta = test_dir_ / "snapshot_metadata.bin";
+    const fs::path snap_data = test_dir_ / "snapshot_data.bin";
+    fs::copy_file(metadata_file_, snap_meta, fs::copy_options::overwrite_existing);
+    fs::copy_file(data_file_, snap_data, fs::copy_options::overwrite_existing);
+
+    database::BlockList<int, int, 4> snapshot(snap_meta.string(), snap_data.string());
+    ASSERT_EQ(5u, snapshot.size());
+
+    std::vector<std::pair<int, int>> actual;
+    for (const auto& entry : snapshot) {
+        actual.emplace_back(entry.key, entry.value);
+    }
+    EXPECT_EQ(
+        actual,
+        (std::vector<std::pair<int, int>>{{10, 100}, {20, 202}, {30, 300}, {40, 400}, {60, 600}}));
+    EXPECT_FALSE(snapshot.exist(Data<int, int>(50, 500)));
+}
+
+TEST_F(BlockListTest, CacheEvictionExceedingDefaultCapacity128AndReopen) {
+    std::map<int, int> expected;
+
+    {
+        database::BlockList<int, int, 4> list(metadata_path_, data_path_);
+
+        // Insert 500 entries in pseudo-random coprime order (gcd(97, 500) == 1) so splits occur
+        // across the key space and produce well over 128 blocks, forcing LRU cache evictions.
+        for (int i = 0; i < 500; ++i) {
+            const int key = (i * 97) % 500;
+            const int value = key * 10;
+            list.insert(Data<int, int>(key, value));
+            expected[key] = value;
+        }
+
+        ASSERT_GT(database::BlockListTestPeer::block_count(list), 128u);
+        ASSERT_EQ(expected.size(), list.size());
+
+        // Read back every entry (including cold evicted blocks) via exist, find, and iteration.
+        for (const auto& [key, value] : expected) {
+            ASSERT_TRUE(list.exist(Data<int, int>(key, value))) << "Missing key " << key;
+            EXPECT_EQ((std::vector<int>{value}), list.find(key)) << "Wrong find for key " << key;
+        }
+
+        // Perform mixed erases, modifies, and inserts across both cold and hot blocks.
+        for (int key = 0; key < 500; key += 5) {
+            list.erase(Data<int, int>(key, expected.at(key)));
+            expected.erase(key);
+        }
+
+        for (int key = 1; key < 500; key += 7) {
+            auto it = expected.find(key);
+            if (it != expected.end()) {
+                const int new_value = key * 100 + 7;
+                list.modify(Data<int, int>(key, it->second), Data<int, int>(key, new_value));
+                it->second = new_value;
+            }
+        }
+
+        for (int key = 500; key < 560; ++key) {
+            const int value = key * 10;
+            list.insert(Data<int, int>(key, value));
+            expected[key] = value;
+        }
+
+        ASSERT_EQ(expected.size(), list.size());
+
+        std::vector<std::pair<int, int>> forward_actual;
+        for (const auto& entry : list) {
+            forward_actual.emplace_back(entry.key, entry.value);
+        }
+        const std::vector<std::pair<int, int>> expected_vec(expected.begin(), expected.end());
+        EXPECT_EQ(expected_vec, forward_actual);
+    }
+
+    // Reopen without an explicit flush() call to verify destructor + eviction persistence.
+    {
+        database::BlockList<int, int, 4> reopened(metadata_path_, data_path_);
+        ASSERT_EQ(expected.size(), reopened.size());
+
+        for (int key = 0; key < 560; ++key) {
+            auto it = expected.find(key);
+            if (it == expected.end()) {
+                EXPECT_TRUE(reopened.find(key).empty()) << "Erased key still present: " << key;
+            } else {
+                ASSERT_TRUE(reopened.exist(Data<int, int>(key, it->second)))
+                    << "Persisted key missing after reopen: " << key;
+                EXPECT_EQ((std::vector<int>{it->second}), reopened.find(key));
+            }
+        }
+
+        std::vector<std::pair<int, int>> reverse_actual;
+        auto it = reopened.end();
+        while (it != reopened.begin()) {
+            --it;
+            reverse_actual.emplace_back(it->key, it->value);
+        }
+        const std::vector<std::pair<int, int>> expected_reverse(expected.rbegin(), expected.rend());
+        EXPECT_EQ(expected_reverse, reverse_actual);
+    }
+}
+
+TEST_F(BlockListTest, ReopenReadOnlyCleanEvictionThenPartialModify) {
+    std::map<int, int> expected;
+
+    // Populate > 128 blocks on disk first.
+    {
+        database::BlockList<int, int, 4> list(metadata_path_, data_path_);
+        for (int i = 0; i < 450; ++i) {
+            const int key = (i * 73) % 450;
+            list.insert(Data<int, int>(key, key * 2));
+            expected[key] = key * 2;
+        }
+        ASSERT_GT(database::BlockListTestPeer::block_count(list), 128u);
+    }
+
+    // Reopen, scan all blocks read-only (populates cache with clean blocks and triggers clean
+    // evictions), then mutate only a sparse subset of entries.
+    {
+        database::BlockList<int, int, 4> list(metadata_path_, data_path_);
+        ASSERT_EQ(expected.size(), list.size());
+
+        std::size_t scanned = 0;
+        for (const auto& entry : list) {
+            EXPECT_EQ(expected.at(entry.key), entry.value);
+            ++scanned;
+        }
+        ASSERT_EQ(expected.size(), scanned);
+
+        for (int key : {0, 111, 222, 333, 444}) {
+            const int updated = key * 2 + 1;
+            list.modify(Data<int, int>(key, expected.at(key)), Data<int, int>(key, updated));
+            expected[key] = updated;
+        }
+        for (int key : {50, 200, 400}) {
+            list.erase(Data<int, int>(key, expected.at(key)));
+            expected.erase(key);
+        }
+    }
+
+    // Reopen again and verify both modified and untouched blocks remained intact.
+    {
+        database::BlockList<int, int, 4> reopened(metadata_path_, data_path_);
+        ASSERT_EQ(expected.size(), reopened.size());
+
+        std::vector<std::pair<int, int>> actual;
+        for (const auto& entry : reopened) {
+            actual.emplace_back(entry.key, entry.value);
+        }
+        const std::vector<std::pair<int, int>> expected_vec(expected.begin(), expected.end());
+        EXPECT_EQ(expected_vec, actual);
+
+        for (int key : {50, 200, 400}) {
+            EXPECT_TRUE(reopened.find(key).empty());
+        }
+    }
 }

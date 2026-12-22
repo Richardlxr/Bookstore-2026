@@ -21,8 +21,11 @@ protected:
      * @brief 每个测试用例执行之前自动调用
      */
     void SetUp() override {
-        // 获取操作系统的临时目录
-        test_dir_ = fs::temp_directory_path() / "bookstore_filemanager_test";
+        const auto* info = ::testing::UnitTest::GetInstance()->current_test_info();
+        const std::string test_name = info != nullptr ? info->name() : "default";
+
+        // 获取操作系统的临时目录（按测试名隔离目录，避免并行执行冲突）
+        test_dir_ = fs::temp_directory_path() / "bookstore_filemanager_test" / test_name;
 
         // 清除上一次测试可能留下的数据
         fs::remove_all(test_dir_);
@@ -184,4 +187,67 @@ TEST_F(FileManagerTest, InvalidOffset) {
 
     // 偏移量远远超出文件范围
     EXPECT_ANY_THROW(file_manager.read<int>(1024));
+}
+
+/**
+ * @brief Test size(), file_end(), and flush() across appends, in-place overwrites, and reopen
+ */
+TEST_F(FileManagerTest, SizeAndFileEnd) {
+    const std::streamoff int_size = static_cast<std::streamoff>(sizeof(int));
+    const std::streamoff double_size = static_cast<std::streamoff>(sizeof(double));
+
+    {
+        database::FileManager file_manager(test_file_);
+        EXPECT_EQ(file_manager.size(), 0);
+        EXPECT_EQ(file_manager.file_end(), 0);
+
+        EXPECT_EQ(file_manager.append(42), 0);
+        EXPECT_EQ(file_manager.size(), int_size);
+        EXPECT_EQ(file_manager.file_end(), int_size);
+
+        EXPECT_EQ(file_manager.append(3.5), int_size);
+        EXPECT_EQ(file_manager.size(), int_size + double_size);
+        EXPECT_EQ(file_manager.file_end(), int_size + double_size);
+
+        // Overwriting an existing record must not alter file size or end offset.
+        file_manager.write(0, 99);
+        EXPECT_EQ(file_manager.size(), int_size + double_size);
+        EXPECT_EQ(file_manager.file_end(), int_size + double_size);
+        EXPECT_EQ(file_manager.read<int>(0), 99);
+
+        file_manager.flush();
+    }
+
+    {
+        database::FileManager reopened(test_file_);
+        EXPECT_EQ(reopened.size(), int_size + double_size);
+        EXPECT_EQ(reopened.file_end(), int_size + double_size);
+        EXPECT_EQ(reopened.read<int>(0), 99);
+        EXPECT_DOUBLE_EQ(reopened.read<double>(int_size), 3.5);
+        EXPECT_EQ(reopened.append(7), int_size + double_size);
+        EXPECT_EQ(reopened.file_end(), int_size + double_size + int_size);
+    }
+}
+
+/**
+ * @brief Test write() boundary rejection on empty file and out-of-range offsets
+ */
+TEST_F(FileManagerTest, WriteInvalidOffsetThrowsAndPreservesFile) {
+    const std::streamoff int_size = static_cast<std::streamoff>(sizeof(int));
+    database::FileManager file_manager(test_file_);
+
+    // Writing into an empty file would expand it and must throw.
+    EXPECT_THROW(file_manager.write(0, 100), bookstore::BookStoreError);
+    EXPECT_EQ(file_manager.size(), 0);
+
+    ASSERT_EQ(file_manager.append(100), 0);
+    ASSERT_EQ(file_manager.size(), int_size);
+
+    EXPECT_THROW(file_manager.write(-1, 200), bookstore::BookStoreError);
+    EXPECT_THROW(file_manager.write(int_size, 200), bookstore::BookStoreError);
+    EXPECT_THROW(file_manager.write(1, 200), bookstore::BookStoreError);
+    EXPECT_THROW(file_manager.write(1024, 200), bookstore::BookStoreError);
+
+    EXPECT_EQ(file_manager.size(), int_size);
+    EXPECT_EQ(file_manager.read<int>(0), 100);
 }
