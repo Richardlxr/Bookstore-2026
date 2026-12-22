@@ -1,9 +1,7 @@
 #pragma once
-#include "error/error.h"
 #include <fstream>
 #include <ios>
 #include <string>
-#include <type_traits>
 
 namespace database {
 
@@ -25,6 +23,10 @@ public:
     explicit FileManager(const std::string& file_path);
 
     FileManager(const FileManager& other) = delete;
+    FileManager(const FileManager&& other) = delete;
+    FileManager& operator=(const FileManager& other) = delete;
+    FileManager& operator=(const FileManager&& other) = delete;
+    ~FileManager() = default;
 
     /**
      * @brief Query the current file size in bytes
@@ -73,6 +75,14 @@ public:
      * @brief Flush buffered output to the underlying filesystem
      */
     void flush();
+
+    /**
+     * @brief Query the byte offset at the end of the underlying file
+     *
+     * @return End-of-file byte offset as std::streamoff
+     * @throws bookstore::BookStoreError if seeking to the end fails
+     */
+    std::streamoff file_end();
 };
 } // namespace database
 

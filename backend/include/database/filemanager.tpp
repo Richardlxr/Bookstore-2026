@@ -1,5 +1,6 @@
 #pragma once
 #include "database/filemanager.h"
+#include "error/error.h"
 #include <cstddef>
 
 namespace database {

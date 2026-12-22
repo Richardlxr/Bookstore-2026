@@ -16,15 +16,15 @@ template <class KEY, class VALUE, std::size_t CAPACITY>
 BlockList<KEY, VALUE, CAPACITY>::BlockList(const std::string& metadata_path,
                                            const std::string& data_path)
     : metadata_path_(metadata_path), data_path_(data_path), metadata_manager_(metadata_path),
-      data_manager_(data_path) {
+      data_manager_(data_path), cache_([this](const std::size_t& offset, const Block& block) {
+          this->write_back(offset, block);
+      }) {
     read_meta_data();
 }
 
 template <class KEY, class VALUE, std::size_t CAPACITY>
 BlockList<KEY, VALUE, CAPACITY>::~BlockList() {
-    if (dirty_metadata_) {
-        flush();
-    }
+    flush();
 }
 
 // ==================== Metadata ====================
@@ -52,9 +52,48 @@ void BlockList<KEY, VALUE, CAPACITY>::set_meta_data() {
 
 template <class KEY, class VALUE, std::size_t CAPACITY>
 void BlockList<KEY, VALUE, CAPACITY>::flush() {
-    set_meta_data();
+    cache_.flush();
     data_manager_.flush();
+    set_meta_data();
     metadata_manager_.flush();
+}
+// ==================== Cache Helpers ====================
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
+void BlockList<KEY, VALUE, CAPACITY>::write_back(std::size_t offset, const Block& block) {
+    data_manager_.write(offset, block);
+}
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
+typename BlockList<KEY, VALUE, CAPACITY>::Block
+BlockList<KEY, VALUE, CAPACITY>::read_block(std::size_t offset) {
+    const Block* block = cache_.find(offset);
+
+    if (block != nullptr) {
+        return *block;
+    }
+
+    Block new_block = data_manager_.read<Block>(offset);
+    cache_.insert(offset, new_block, false);
+
+    return new_block;
+}
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
+void BlockList<KEY, VALUE, CAPACITY>::write_block(std::size_t offset, const Block& block) {
+    Block* block_found = cache_.find_mutable(offset);
+
+    if (block_found != nullptr) {
+        *block_found = block;
+        return;
+    }
+
+    cache_.insert(offset, block, true);
+}
+
+template <class KEY, class VALUE, std::size_t CAPACITY>
+void BlockList<KEY, VALUE, CAPACITY>::discard_block(std::size_t offset) {
+    cache_.discard(offset);
 }
 
 // ==================== Block Management ====================
@@ -81,14 +120,19 @@ void BlockList<KEY, VALUE, CAPACITY>::merge(std::size_t left, std::size_t right)
     MetaData& left_meta = metadata_[left];
     MetaData& right_meta = metadata_[right];
 
-    std::streamoff offset_left = left_meta.offset + DATA_SIZE * left_meta.size;
-    std::streamoff offset_right = right_meta.offset;
+    std::size_t offset_left = left_meta.offset;
+    std::size_t offset_right = right_meta.offset;
+
+    Block left_block = read_block(offset_left);
+    Block right_block = read_block(offset_right);
+
     for (std::size_t i = 0; i < right_meta.size; ++i) {
-        Data<KEY, VALUE> add = data_manager_.read<Data<KEY, VALUE>>(offset_right);
-        data_manager_.write(offset_left, add);
-        offset_left += DATA_SIZE;
-        offset_right += DATA_SIZE;
+        Data<KEY, VALUE>& add = right_block[i];
+        left_block[left_meta.size + i] = add;
     }
+
+    write_block(offset_left, left_block);
+    discard_block(offset_right);
 
     left_meta.size += right_meta.size;
     left_meta.max_data = right_meta.max_data;
@@ -108,7 +152,7 @@ void BlockList<KEY, VALUE, CAPACITY>::split(std::size_t target) {
     assert(old_metadata.size <= CAPACITY);
 
     // 一次性读取整个原始块
-    Block old_data = data_manager_.read<Block>(old_metadata.offset);
+    Block old_data = read_block(old_metadata.offset);
 
     std::size_t left_size = old_metadata.size / 2;
     std::size_t right_size = old_metadata.size - left_size;
@@ -137,6 +181,8 @@ void BlockList<KEY, VALUE, CAPACITY>::split(std::size_t target) {
     // 更新左块元数据
     metadata_[target] = left_metadata;
 
+    cache_.insert(right_metadata.offset, right_data, false);
+
     ++block_count_;
     dirty_metadata_ = true;
 }
@@ -153,6 +199,7 @@ void BlockList<KEY, VALUE, CAPACITY>::insert(const Data<KEY, VALUE>& val) {
         Block data{};
         data[0] = val;
         first_metadata.offset = data_manager_.append(data);
+        cache_.insert(first_metadata.offset, data, false);
         metadata_.push_back(first_metadata);
         dirty_metadata_ = true;
         ++block_count_;
@@ -164,7 +211,7 @@ void BlockList<KEY, VALUE, CAPACITY>::insert(const Data<KEY, VALUE>& val) {
     MetaData& target_metadata = metadata_[target];
 
     try {
-        Block data = data_manager_.read<Block>(target_metadata.offset);
+        Block data = read_block(target_metadata.offset);
         std::size_t size = target_metadata.size;
 
         std::size_t right = find_insert_pos_in_block(data, size, val);
@@ -182,7 +229,8 @@ void BlockList<KEY, VALUE, CAPACITY>::insert(const Data<KEY, VALUE>& val) {
 
         data[right] = val;
 
-        data_manager_.write(target_metadata.offset, data);
+        // data_manager_.write(target_metadata.offset, data);
+        write_block(target_metadata.offset, data);
 
         ++target_metadata.size;
         if (target_metadata.max_data < val) {
@@ -207,7 +255,8 @@ void BlockList<KEY, VALUE, CAPACITY>::erase(const Data<KEY, VALUE>& val) {
     std::size_t target = find_target_metadata(val);
     MetaData& target_metadata = metadata_[target];
 
-    Block data = data_manager_.read<Block>(target_metadata.offset);
+    // Block data = data_manager_.read<Block>(target_metadata.offset);
+    Block data = read_block(target_metadata.offset);
     std::size_t size = target_metadata.size;
 
     std::size_t left = 0;
@@ -233,13 +282,15 @@ void BlockList<KEY, VALUE, CAPACITY>::erase(const Data<KEY, VALUE>& val) {
     }
     dirty_metadata_ = true;
     if (target_metadata.size == 1) {
+        discard_block(target_metadata.offset);
         metadata_.erase(metadata_.begin() + target);
         --block_count_;
     } else {
         for (std::size_t i = target_index + 1; i < target_metadata.size; ++i) {
             data[i - 1] = data[i];
         }
-        data_manager_.write(target_metadata.offset, data);
+        // data_manager_.write(target_metadata.offset, data);
+        write_block(target_metadata.offset, data);
 
         if (target_index == target_metadata.size - 1) {
             target_metadata.max_data = data[target_index - 1];
@@ -270,7 +321,8 @@ bool BlockList<KEY, VALUE, CAPACITY>::exist(const Data<KEY, VALUE>& val) {
 
     MetaData& target_metadata = metadata_[target];
 
-    Block data = data_manager_.read<Block>(target_metadata.offset);
+    // Block data = data_manager_.read<Block>(target_metadata.offset);
+    Block data = read_block(target_metadata.offset);
     std::size_t size = target_metadata.size;
 
     std::size_t left = 0;
@@ -325,7 +377,8 @@ std::vector<VALUE> BlockList<KEY, VALUE, CAPACITY>::find(const KEY& key) {
     // 从第一个可能包含 key 的块开始向后遍历
     for (std::size_t i = target; i < block_count_; ++i) {
         const MetaData& target_metadata = metadata_[i];
-        Block data = data_manager_.read<Block>(target_metadata.offset);
+        // Block data = data_manager_.read<Block>(target_metadata.offset);
+        Block data = read_block(target_metadata.offset);
 
         for (std::size_t j = 0; j < target_metadata.size; ++j) {
             int cmp = Data<KEY, VALUE>::compare_key(data[j].key, key);
@@ -371,7 +424,7 @@ template <class KEY, class VALUE, std::size_t CAPACITY>
 void BlockList<KEY, VALUE, CAPACITY>::Iterator::load_block(std::size_t block_index) {
     const MetaData& target = owner_->metadata_[block_index];
 
-    buffer_ = owner_->data_manager_.template read<Block>(target.offset);
+    buffer_ = owner_->read_block(target.offset);
 }
 
 template <class KEY, class VALUE, std::size_t CAPACITY>

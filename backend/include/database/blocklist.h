@@ -1,4 +1,5 @@
 #pragma once
+#include "database/lru_cache.h"
 #include "error/error.h"
 #include "filemanager.h"
 #include <array>
@@ -150,6 +151,8 @@ private:
 
     bool dirty_metadata_ = false;
 
+    LRUCache<std::size_t, Block> cache_;
+
     /**
      * @brief Load block metadata from the metadata file into memory
      */
@@ -218,6 +221,37 @@ private:
 
         return data[left] < val ? left + 1 : left;
     }
+
+    /**
+     * @brief Persist a dirty cached block back to the data file at the given offset
+     *
+     * @param offset Byte offset of the block in the data file
+     * @param block Block data to write back
+     */
+    void write_back(std::size_t offset, const Block& block);
+
+    /**
+     * @brief Read a block by offset via the cache, loading from disk on cache miss
+     *
+     * @param offset Byte offset of the block in the data file
+     * @return Copy of the requested block
+     */
+    Block read_block(std::size_t offset);
+
+    /**
+     * @brief Write a block into the cache at the given offset
+     *
+     * @param offset Byte offset of the block in the data file
+     * @param block Block data to store
+     */
+    void write_block(std::size_t offset, const Block& block);
+
+    /**
+     * @brief Discard a cached block entry without writing it back to disk
+     *
+     * @param offset Byte offset of the block in the data file
+     */
+    void discard_block(std::size_t offset);
 
 public:
     /**
@@ -358,9 +392,11 @@ public:
 
     BlockList(const BlockList& other) = delete;
     BlockList& operator=(const BlockList& other) = delete;
+    BlockList(const BlockList&& other) = delete;
+    BlockList& operator=(const BlockList&& other) = delete;
 
     /**
-     * @brief Flush pending in-memory metadata changes to disk
+     * @brief Flush pending in-memory metadata and dirty cached blocks to disk
      */
     void flush();
 
@@ -425,7 +461,7 @@ public:
     void modify(const Data<KEY, VALUE>& old_val, const Data<KEY, VALUE>& new_val);
 
     /**
-     * @brief Destroy the BlockList and persist pending metadata changes
+     * @brief Destroy the BlockList and flush pending metadata and dirty cached blocks to disk
      */
     ~BlockList();
 

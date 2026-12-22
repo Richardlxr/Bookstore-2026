@@ -45,4 +45,13 @@ void FileManager::flush() {
     }
 }
 
+std::streamoff FileManager::file_end() {
+    file_stream_.seekp(0, std::ios::end);
+    if (!file_stream_) {
+        throw bookstore::BookStoreError("File seek failed");
+    }
+    auto ret = file_stream_.tellp();
+    return ret;
+}
+
 } // namespace database
